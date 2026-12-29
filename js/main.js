@@ -1,22 +1,40 @@
-/* Glacier Heliostat - Bootstrap & Entry Point (Phase 1) */
+/* Glacier Heliostat - Bootstrap & Entry Point (Phase 2) */
 
 (function (global) {
   "use strict";
 
   let statusEl = null;
+  let menuBtnEl = null;
   let gameLoop = null;
 
   function syncStatusIndicator() {
-    if (!statusEl) {
-      return;
-    }
     const state = global.GAME_STATE;
-    statusEl.textContent = `Status: ${state.status.toUpperCase()}`;
-    statusEl.classList.toggle("is-paused", state.isPaused);
+
+    if (statusEl) {
+      const suffix =
+        state.status === global.GAME_STATUS.PLAYING ? ` (LVL ${state.level})` : "";
+      statusEl.textContent = `Status: ${state.status.toUpperCase()}${suffix}`;
+      statusEl.classList.toggle("is-paused", state.isPaused);
+    }
+
+    if (menuBtnEl) {
+      const inMenu = state.status === global.GAME_STATUS.MENU;
+      menuBtnEl.hidden = inMenu;
+    }
   }
 
   function update(dt) {
     const state = global.GAME_STATE;
+
+    if (global.SnowSystem) {
+      global.SnowSystem.update(
+        dt,
+        state.elapsedTime,
+        state.screen.width,
+        state.screen.height
+      );
+    }
+
     if (state.status === global.GAME_STATUS.PLAYING) {
       state.runTime += dt;
     }
@@ -37,8 +55,18 @@
       return;
     }
 
+    if (key === "escape") {
+      if (global.MenuUI) {
+        global.MenuUI.handleEscape();
+      }
+      return;
+    }
+
     if (key === "p") {
       global.togglePause();
+      if (global.MenuUI) {
+        global.MenuUI.sync();
+      }
       syncStatusIndicator();
     } else if (key === "d") {
       state.showDebug = !state.showDebug;
@@ -48,6 +76,9 @@
       global.GAME_STATE.isRunning = wasRunning;
       if (gameLoop) {
         gameLoop.resetClock();
+      }
+      if (global.MenuUI) {
+        global.MenuUI.sync();
       }
       syncStatusIndicator();
     }
@@ -69,8 +100,32 @@
 
   function init() {
     statusEl = document.getElementById("status-indicator");
+    menuBtnEl = document.getElementById("footer-menu-btn");
 
     global.GameRenderer.init(global.GAME_CONFIG.canvas.id);
+
+    if (global.SnowSystem) {
+      global.SnowSystem.init(
+        global.GAME_STATE.screen.width,
+        global.GAME_STATE.screen.height
+      );
+    }
+
+    if (global.MenuUI) {
+      global.MenuUI.init({
+        onStateChange: syncStatusIndicator,
+      });
+    }
+
+    if (menuBtnEl) {
+      menuBtnEl.addEventListener("click", () => {
+        global.returnToMenu("main");
+        if (global.MenuUI) {
+          global.MenuUI.sync();
+        }
+        syncStatusIndicator();
+      });
+    }
 
     gameLoop = global.createGameLoop({ update, render });
     global.GAME_LOOP = gameLoop;

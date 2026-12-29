@@ -13,7 +13,7 @@
         <span class="brand-dot" aria-hidden="true"></span>
         <h1 class="game-title">Glacier Heliostat</h1>
       </div>
-      <span class="phase-badge">Phase 1 · Initialization</span>
+      <span class="phase-badge">Phase 2 · Main Menu</span>
     </header>
 
     <div class="canvas-stage" id="canvas-stage">
@@ -25,26 +25,170 @@
       >
         Your browser does not support the HTML5 Canvas element required to play Glacier Heliostat.
       </canvas>
+
+      <!-- Frosted-ice Main Menu Overlay anchored to the responsive 16:9 stage -->
+      <section
+        id="menu-overlay"
+        class="menu-overlay"
+        aria-label="Main menu"
+        aria-hidden="false"
+      >
+        <!-- MAIN MENU PANEL -->
+        <div id="menu-panel-main" class="menu-panel menu-panel-main is-active">
+          <div class="menu-hero">
+            <svg
+              class="heliostat-emblem"
+              viewBox="0 0 80 80"
+              width="68"
+              height="68"
+              aria-hidden="true"
+            >
+              <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(123,226,245,0.4)" stroke-width="1.5" />
+              <circle cx="40" cy="40" r="24" fill="none" stroke="rgba(255,210,116,0.45)" stroke-width="1.2" stroke-dasharray="4 5" />
+              <polygon points="40,12 52,40 40,68 28,40" fill="rgba(123,226,245,0.22)" stroke="#e9f9ff" stroke-width="1.5" />
+              <polygon points="12,40 40,28 68,40 40,52" fill="rgba(255,210,116,0.16)" stroke="#ffd274" stroke-width="1.2" />
+              <circle cx="40" cy="40" r="6" fill="#fff8df" />
+            </svg>
+
+            <h2 class="menu-title">Glacier Heliostat</h2>
+            <p class="menu-subtitle">Align the mirrors · Channel the polar sun · Awaken the peaks</p>
+          </div>
+
+          <nav class="menu-actions" aria-label="Primary menu actions">
+            <button type="button" class="ice-btn ice-btn-primary" data-action="play">
+              <span class="btn-icon" aria-hidden="true">▶</span>
+              <span>Play</span>
+            </button>
+            <button type="button" class="ice-btn" data-action="open-levels">
+              <span class="btn-icon" aria-hidden="true">◆</span>
+              <span>Level Selection</span>
+            </button>
+            <button type="button" class="ice-btn" data-action="open-instructions">
+              <span class="btn-icon" aria-hidden="true">?</span>
+              <span>Instructions</span>
+            </button>
+            <button type="button" class="ice-btn ice-btn-subtle" data-action="open-exit">
+              <span class="btn-icon" aria-hidden="true">✕</span>
+              <span>Exit</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- LEVEL SELECTION PANEL -->
+        <div id="menu-panel-levels" class="menu-panel menu-card" hidden>
+          <div class="card-header">
+            <div>
+              <p class="card-kicker">Alpine Expedition</p>
+              <h2 class="card-title">Level Selection</h2>
+            </div>
+            <button type="button" class="ice-btn ice-btn-compact" data-action="back-main">
+              ← Back
+            </button>
+          </div>
+
+          <div id="level-grid" class="level-grid" role="group" aria-label="Available levels"></div>
+
+          <div class="card-footer">
+            <p id="selected-level-label" class="selected-label">Selected: Level 1 — Sunbreak Ridge</p>
+            <button type="button" class="ice-btn ice-btn-primary ice-btn-compact" data-action="launch-selected">
+              ▶ Launch Level
+            </button>
+          </div>
+        </div>
+
+        <!-- INSTRUCTIONS PANEL -->
+        <div id="menu-panel-instructions" class="menu-panel menu-card" hidden>
+          <div class="card-header">
+            <div>
+              <p class="card-kicker">Field Guide</p>
+              <h2 class="card-title">Instructions</h2>
+            </div>
+            <button type="button" class="ice-btn ice-btn-compact" data-action="back-main">
+              ← Back
+            </button>
+          </div>
+
+          <div class="instructions-body">
+            <div class="guide-block">
+              <h3>Objective</h3>
+              <p>
+                Redirect sunlight from the high-altitude beacon across frozen valleys using
+                heliostat mirrors. Chain clean reflections to energize the summit collector.
+              </p>
+            </div>
+
+            <div class="guide-block">
+              <h3>Current Controls</h3>
+              <ul class="key-list">
+                <li><kbd>P</kbd> Pause or resume the live simulation loop</li>
+                <li><kbd>D</kbd> Toggle canvas telemetry &amp; FPS diagnostics</li>
+                <li><kbd>R</kbd> Reset global game state back to default</li>
+                <li><kbd>Esc</kbd> Return to the Main Menu from any screen</li>
+              </ul>
+            </div>
+
+            <div class="guide-block guide-wide">
+              <h3>Expedition Notes</h3>
+              <p>
+                Double-click any peak in <strong>Level Selection</strong> to launch it immediately.
+                Interactive mirror rotation, beam physics, and scoring will unlock in upcoming phases.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- EXIT CONFIRMATION PANEL -->
+        <div id="menu-panel-exit" class="menu-panel menu-card menu-card-narrow" hidden>
+          <div class="card-header">
+            <div>
+              <p class="card-kicker">End Expedition</p>
+              <h2 class="card-title">Exit Game</h2>
+            </div>
+          </div>
+
+          <p id="exit-message" class="exit-copy">
+            Your expedition progress for this session is ready. Would you like to exit Glacier Heliostat?
+          </p>
+
+          <div class="exit-actions">
+            <button type="button" class="ice-btn ice-btn-primary" data-action="back-main">
+              Return to Menu
+            </button>
+            <button type="button" class="ice-btn ice-btn-danger" data-action="confirm-exit">
+              Confirm Exit
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
 
     <footer class="game-footer">
       <p class="controls-hint">
-        <kbd>P</kbd> Pause / Resume
+        <kbd>P</kbd> Pause
         <span class="sep" aria-hidden="true">·</span>
-        <kbd>D</kbd> Toggle Telemetry
+        <kbd>D</kbd> Telemetry
         <span class="sep" aria-hidden="true">·</span>
-        <kbd>R</kbd> Reset State
+        <kbd>R</kbd> Reset
+        <span class="sep" aria-hidden="true">·</span>
+        <kbd>Esc</kbd> Menu
       </p>
-      <p class="status-pill" id="status-indicator" role="status" aria-live="polite">
-        Status: READY
-      </p>
+      <div class="footer-right">
+        <button type="button" id="footer-menu-btn" class="mini-menu-btn" hidden>
+          Main Menu
+        </button>
+        <p class="status-pill" id="status-indicator" role="status" aria-live="polite">
+          Status: MENU
+        </p>
+      </div>
     </footer>
   </main>
 
   <!-- Core scripts loaded in dependency order (works over both http:// and file://) -->
   <script src="js/config.js" defer></script>
   <script src="js/state.js" defer></script>
+  <script src="js/effects.js" defer></script>
   <script src="js/renderer.js" defer></script>
+  <script src="js/menu.js" defer></script>
   <script src="js/loop.js" defer></script>
   <script src="js/main.js" defer></script>
 </body>

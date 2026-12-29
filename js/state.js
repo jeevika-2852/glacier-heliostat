@@ -1,10 +1,11 @@
-/* Glacier Heliostat - Global Game State (Phase 1) */
+/* Glacier Heliostat - Global Game State (Phase 2) */
 
 (function (global) {
   "use strict";
 
   const GAME_STATUS = Object.freeze({
     BOOT: "boot",
+    MENU: "menu",
     READY: "ready",
     PLAYING: "playing",
     PAUSED: "paused",
@@ -16,14 +17,17 @@
 
     return {
       // Lifecycle & milestone metadata
-      status: GAME_STATUS.READY,
+      status: GAME_STATUS.MENU,
       previousStatus: GAME_STATUS.BOOT,
       phase: config.phase,
+      menuPanel: "main", // "main" | "levels" | "instructions" | "exit"
+      exitConfirmed: false,
 
       // Core gameplay counters (used by later phases)
       score: 0,
       highScore: 0,
       level: 1,
+      selectedLevel: 1,
       lives: 3,
       energy: 100,
 
@@ -65,6 +69,7 @@
         mirrors: [],
         targets: [],
         particles: [],
+        snowflakes: [],
       },
     };
   }
@@ -74,10 +79,12 @@
     const preservedHighScore = state ? state.highScore : 0;
     const preservedScreen = state ? { ...state.screen } : null;
     const preservedDebug = state ? state.showDebug : global.GAME_CONFIG.debug.showByDefault;
+    const preservedSnow = state ? state.entities.snowflakes : [];
     const fresh = createInitialState();
 
     fresh.highScore = preservedHighScore;
     fresh.showDebug = preservedDebug;
+    fresh.entities.snowflakes = preservedSnow;
     if (preservedScreen) {
       fresh.screen = preservedScreen;
     }
@@ -103,11 +110,49 @@
     }
     if (state.isPaused) {
       const resumeTo =
-        state.previousStatus === GAME_STATUS.PAUSED ? GAME_STATUS.READY : state.previousStatus;
+        state.previousStatus === GAME_STATUS.PAUSED ? GAME_STATUS.MENU : state.previousStatus;
       setGameStatus(resumeTo);
     } else {
       setGameStatus(GAME_STATUS.PAUSED);
     }
+  }
+
+  function selectLevel(levelId) {
+    const state = global.GAME_STATE;
+    const exists = global.GAME_CONFIG.levels.some((lvl) => lvl.id === levelId);
+    if (!state || !exists) {
+      return;
+    }
+    state.selectedLevel = levelId;
+    state.level = levelId;
+  }
+
+  function startLevel(levelId) {
+    const state = global.GAME_STATE;
+    if (!state) {
+      return;
+    }
+    if (typeof levelId === "number") {
+      selectLevel(levelId);
+    } else {
+      state.level = state.selectedLevel;
+    }
+    state.runTime = 0;
+    state.score = 0;
+    state.energy = 100;
+    state.exitConfirmed = false;
+    state.menuPanel = "main";
+    setGameStatus(GAME_STATUS.PLAYING);
+  }
+
+  function returnToMenu(panel) {
+    const state = global.GAME_STATE;
+    if (!state) {
+      return;
+    }
+    state.exitConfirmed = false;
+    state.menuPanel = panel || "main";
+    setGameStatus(GAME_STATUS.MENU);
   }
 
   global.GAME_STATUS = GAME_STATUS;
@@ -115,4 +160,7 @@
   global.resetGameState = resetGameState;
   global.setGameStatus = setGameStatus;
   global.togglePause = togglePause;
+  global.selectLevel = selectLevel;
+  global.startLevel = startLevel;
+  global.returnToMenu = returnToMenu;
 })(window);
