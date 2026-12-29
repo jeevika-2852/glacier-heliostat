@@ -102,7 +102,11 @@
         global.Player.render(ctx, state);
       }
 
-      // Continuous parallax snowfall drifting across the alpine world
+      // Continuous parallax snowfall & dynamic wind gust ribbons
+      if (global.WindSystem) {
+        global.WindSystem.renderEffects(ctx, state);
+      }
+
       if (global.SnowSystem) {
         global.SnowSystem.render(ctx);
       }
@@ -128,6 +132,9 @@
         }
         if (global.SunSystem) {
           global.SunSystem.renderClockHud(ctx, width);
+        }
+        if (global.WindSystem) {
+          global.WindSystem.renderHud(ctx, width, state);
         }
         if (state.notification && state.notification.timer > 0 && state.notification.text) {
           this.drawNotificationToast(ctx, width, state.notification, colors);
@@ -321,6 +328,9 @@
         tok
           ? `TOKENS  : ${tok.secured} secured · ${tok.lost} lost · wind ${tok.wind}`
           : "TOKENS  : --",
+        state.wind
+          ? `WIND    : ${state.wind.phase.toUpperCase()} ${state.wind.speedKmh}km/h ${state.wind.direction > 0 ? "→" : "←"}`
+          : "WIND    : --",
         `LIVES   : ${state.lives}   SCORE: ${state.score}`,
         `CANVAS  : ${state.screen.width}x${state.screen.height} @${state.screen.dpr}x`,
       ];

@@ -5,8 +5,8 @@
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 11,
-    phaseName: "Lightweight Token System",
+    phase: 12,
+    phaseName: "Wind Gust Mechanics",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({
@@ -97,6 +97,23 @@
       snow: Object.freeze({ label: "SNOW", accelMult: 1.0, decelMult: 1.0, maxSpeedMult: 1.0 }),
       ice: Object.freeze({ label: "ICE", accelMult: 0.58, decelMult: 0.24, maxSpeedMult: 1.12 }),
       bridge: Object.freeze({ label: "BRIDGE", accelMult: 0.85, decelMult: 0.65, maxSpeedMult: 1.02 }),
+    }),
+
+    // Periodic alpine wind gust cycle configuration (Phase 12)
+    wind: Object.freeze({
+      calmDuration: 4.5,
+      warningDuration: 2.0,
+      gustDuration: 3.4,
+      subsideDuration: 1.5,
+      calmBaseAccel: 18,
+      peakGustAccel: 240, // Strong enough to slide exposed tokens briskly across ice
+      playerGustFactor: 0.22, // Subtle sideways push on explorer during gusts
+      shieldDistanceX: 54, // Standing upwind shields nearby tokens from 80% of wind
+      shieldDistanceY: 36,
+      maxWindKmh: 78,
+      ribbonCount: 16,
+      eddyCount: 12,
+      gustSurviveBonus: 50,
     }),
 
     // Lightweight energy token physics & wind hazard sensitivity

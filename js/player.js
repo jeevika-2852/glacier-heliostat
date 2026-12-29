@@ -267,6 +267,13 @@
         this.spawnSnowPuff(this.x + this.w / 2, this.y + this.h, 6);
       }
 
+      // Subtle sideways push on explorer during strong alpine wind gusts
+      if (global.WindSystem && global.WindSystem.phase === "gust") {
+        const wFactor = global.GAME_CONFIG.wind.playerGustFactor;
+        const groundResist = this.onGround && this.surfaceType === "snow" ? 0.5 : 1.0;
+        this.vx += global.WindSystem.windAccel * wFactor * groundResist * dt;
+      }
+
       // Gravity (intensifies slightly once falling inside a deep crevasse)
       const grav = this.inCrevasse ? cfg.gravity * cfg.crevasseGravityMultiplier : cfg.gravity;
       this.vy = Math.min(this.vy + grav * dt, cfg.maxFallSpeed);

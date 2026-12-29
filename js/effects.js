@@ -39,14 +39,18 @@
       }
 
       const cfg = global.GAME_CONFIG.snow;
-      const wind = cfg.windBase + Math.sin(elapsedTime * 0.35) * cfg.windGust;
+      const windSys = global.WindSystem;
+      const wind = windSys
+        ? windSys.direction * (cfg.windBase + windSys.strength * 270)
+        : cfg.windBase + Math.sin(elapsedTime * 0.35) * cfg.windGust;
+      const speedBoost = windSys ? 1 + windSys.strength * 0.95 : 1;
 
       for (let i = 0; i < flakes.length; i += 1) {
         const flake = flakes[i];
         const depthFactor = 0.35 + flake.depth * 0.85;
         const sway = Math.sin(elapsedTime * flake.swayFreq + flake.phase) * flake.swayAmp;
 
-        flake.y += flake.speedY * dt;
+        flake.y += flake.speedY * speedBoost * dt;
         flake.x += (wind * depthFactor + sway) * dt;
 
         // Wrap seamlessly around viewport margins
@@ -68,11 +72,24 @@
         return;
       }
 
+      const windSys = global.WindSystem;
+      const gustStrength = windSys ? windSys.strength : 0;
+      const gustDir = windSys ? windSys.direction : 1;
+
       ctx.save();
       for (let i = 0; i < flakes.length; i += 1) {
         const f = flakes[i];
 
-        if (f.isCrystal) {
+        // Stretch snow into crisp wind-driven streaks during strong gusts
+        if (gustStrength > 0.28) {
+          const streakLen = (6 + f.depth * 14) * gustStrength;
+          ctx.strokeStyle = `rgba(232, 249, 255, ${Math.min(0.88, f.alpha * (0.65 + gustStrength * 0.5))})`;
+          ctx.lineWidth = Math.max(1, f.radius * 0.65);
+          ctx.beginPath();
+          ctx.moveTo(f.x, f.y);
+          ctx.lineTo(f.x - gustDir * streakLen, f.y - streakLen * 0.22);
+          ctx.stroke();
+        } else if (f.isCrystal) {
           // Subtle sparkling foreground snowflake star
           ctx.strokeStyle = `rgba(232, 249, 255, ${f.alpha})`;
           ctx.lineWidth = 1;

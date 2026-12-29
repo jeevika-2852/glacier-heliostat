@@ -35,6 +35,18 @@
       // Track-driven puzzle progression snapshot
       puzzle: null,
 
+      // Wind gust state snapshot (Phase 12)
+      wind: {
+        phase: "calm",
+        direction: 1,
+        nextDirection: -1,
+        strength: 0,
+        accel: 0,
+        speedKmh: 0,
+        gustCount: 0,
+        countdown: 0,
+      },
+
       // Transient world message toast
       notification: {
         text: "",
@@ -204,6 +216,9 @@
     }
     if (global.TokenSystem && typeof global.TokenSystem.reset === "function") {
       global.TokenSystem.reset();
+    }
+    if (global.WindSystem && typeof global.WindSystem.reset === "function") {
+      global.WindSystem.reset();
     }
     if (global.Player && typeof global.Player.reset === "function") {
       global.Player.reset();

@@ -181,10 +181,14 @@
       const env = global.Environment;
       const player = global.Player;
 
-      // Update gentle pulsing alpine breeze pushing lightweight unanchored tokens
-      this.windPhase = elapsedTime * cfg.windCycleSpeed;
-      const gustWave = Math.sin(this.windPhase) * 0.6 + Math.sin(this.windPhase * 2.3) * 0.4;
-      this.currentWind = cfg.windBaseAccel * Math.sign(gustWave || 1) * 0.35 + gustWave * cfg.windGustAccel;
+      // Sync wind acceleration from WindSystem (falls back to gentle internal wave)
+      if (global.WindSystem) {
+        this.currentWind = global.WindSystem.windAccel;
+      } else {
+        this.windPhase = elapsedTime * cfg.windCycleSpeed;
+        const gustWave = Math.sin(this.windPhase) * 0.6 + Math.sin(this.windPhase * 2.3) * 0.4;
+        this.currentWind = cfg.windBaseAccel * Math.sign(gustWave || 1) * 0.35 + gustWave * cfg.windGustAccel;
+      }
 
       // Track nearest securable token to the explorer
       if (state.status === global.GAME_STATUS.PLAYING && player) {
@@ -253,14 +257,19 @@
           }
         }
 
-        // 2. Alpine wind hazard pushes exposed lightweight tokens (stronger on slick ice!)
+        // 2. Alpine wind gust pushes exposed lightweight tokens (stronger on slick ice & bridges!)
+        tok.shieldedByPlayer = Boolean(
+          global.WindSystem && global.WindSystem.isTokenShielded(tok)
+        );
+        const shieldMult = tok.shieldedByPlayer ? 0.18 : 1.0;
+
         if (tok.onGround) {
           const surfaceWindFactor =
-            tok.surfaceType === "ice" ? 0.65 : tok.surfaceType === "bridge" ? 0.42 : 0.08;
-          tok.vx += this.currentWind * surfaceWindFactor * dt;
+            tok.surfaceType === "ice" ? 0.85 : tok.surfaceType === "bridge" ? 0.56 : 0.24;
+          tok.vx += this.currentWind * surfaceWindFactor * shieldMult * dt;
 
           // Surface friction slows tokens on snow, glides smoothly on ice
-          const drag = tok.surfaceType === "ice" ? 28 : tok.surfaceType === "bridge" ? 95 : 220;
+          const drag = tok.surfaceType === "ice" ? 26 : tok.surfaceType === "bridge" ? 88 : 185;
           const step = drag * dt;
           if (Math.abs(tok.vx) <= step) {
             tok.vx = 0;
@@ -268,8 +277,8 @@
             tok.vx -= Math.sign(tok.vx) * step;
           }
         } else {
-          // Slight mid-air drift while falling through gusts
-          tok.vx += this.currentWind * 0.28 * dt;
+          // Mid-air drift while falling through gusts
+          tok.vx += this.currentWind * 0.36 * shieldMult * dt;
         }
 
         // Clamp horizontal speed so lightweight tokens stay readable
@@ -331,6 +340,9 @@
         if (tok.y > cfg.lostY) {
           tok.lost = true;
           tok.inCrevasse = true;
+          if (global.WindSystem && typeof global.WindSystem.markTokenLost === "function") {
+            global.WindSystem.markTokenLost();
+          }
           state.dangerFlash = Math.max(state.dangerFlash, 0.55);
           if (typeof global.showNotification === "function") {
             global.showNotification(`Hazard! Energy token ${tok.id} fell into the crevasse!`, 2.6);
@@ -469,6 +481,11 @@
           ctx.textBaseline = "middle";
           ctx.fillStyle = "#e8f8ff";
           ctx.fillText("[E] SECURE", cx, py + 0.5);
+        } else if (tok.shieldedByPlayer && isPlaying) {
+          ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#8ef7cc";
+          ctx.fillText("SHELTERED", cx, cy - 18);
         } else if (isDanger && isPlaying) {
           ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
           ctx.textAlign = "center";

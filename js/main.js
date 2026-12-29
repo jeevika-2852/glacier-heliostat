@@ -46,6 +46,10 @@
       global.Environment.update(dt);
     }
 
+    if (global.WindSystem) {
+      global.WindSystem.update(dt, state.elapsedTime);
+    }
+
     if (global.SunSystem) {
       global.SunSystem.update(dt);
     }
@@ -164,6 +168,9 @@
       if (global.TokenSystem) {
         global.TokenSystem.reset();
       }
+      if (global.WindSystem) {
+        global.WindSystem.reset();
+      }
       if (global.Player) {
         global.Player.reset();
       }
@@ -195,6 +202,8 @@
         global.SunSystem.adjustSpeed(-1);
       } else if ((key === "=" || key === "+") && global.SunSystem) {
         global.SunSystem.adjustSpeed(1);
+      } else if (key === "g" && global.WindSystem) {
+        global.WindSystem.triggerGust();
       }
     }
   }
@@ -283,6 +292,10 @@
 
     if (global.TokenSystem) {
       global.TokenSystem.init();
+    }
+
+    if (global.WindSystem) {
+      global.WindSystem.init();
     }
 
     const puzzleNextBtn = document.getElementById("puzzle-next-btn");
