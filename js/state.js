@@ -35,6 +35,9 @@
       // Track-driven puzzle progression snapshot
       puzzle: null,
 
+      // Level 1 guided tutorial room snapshot (Phase 14)
+      tutorial: null,
+
       // Wind gust state snapshot (Phase 12)
       wind: {
         phase: "calm",
@@ -223,6 +226,9 @@
     }
     if (global.CorniceSystem && typeof global.CorniceSystem.reset === "function") {
       global.CorniceSystem.reset();
+    }
+    if (global.TutorialSystem && typeof global.TutorialSystem.configureForLevel === "function") {
+      global.TutorialSystem.configureForLevel(state.level);
     }
     if (global.Player && typeof global.Player.reset === "function") {
       global.Player.reset();

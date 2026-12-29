@@ -141,9 +141,11 @@
         const c = this.cornices[i];
         c.timer += dt * pace;
 
-        if (state.status !== global.GAME_STATUS.PLAYING) {
-          c.extension = 0.08 + Math.sin(elapsedTime * 1.4 + c.phaseOffset) * 0.06;
+        const hazardsOn = !global.TutorialSystem || global.TutorialSystem.areHazardsActive();
+        if (state.status !== global.GAME_STATUS.PLAYING || !hazardsOn) {
+          c.extension = 0.04 + Math.sin(elapsedTime * 1.4 + c.phaseOffset) * 0.03;
           c.state = "retracted";
+          c.timer = 0;
           c.tremor = 0;
           continue;
         }

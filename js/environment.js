@@ -312,6 +312,10 @@
       if (!br || !br.fragile || br.state === "broken" || br.state === "refreezing") {
         return;
       }
+      // Keep the arched crevasse bridge reinforced during the Level 1 Tutorial Room
+      if (global.TutorialSystem && global.TutorialSystem.isBridgeSafe()) {
+        return;
+      }
       br.steppedThisFrame = true;
       if (br.state === "intact") {
         br.state = "cracking";

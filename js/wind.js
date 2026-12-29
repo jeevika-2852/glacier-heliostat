@@ -111,12 +111,13 @@
       const state = global.GAME_STATE;
       const levelMult = this.getLevelMultiplier();
 
-      // Gentle ambient breeze on the main menu
-      if (state.status !== global.GAME_STATUS.PLAYING) {
+      // Keep air calm while player is inside Level 1 Tutorial Room before hazards unlock
+      const hazardsOn = !global.TutorialSystem || global.TutorialSystem.areHazardsActive();
+      if (state.status !== global.GAME_STATUS.PLAYING || !hazardsOn) {
         this.phase = "calm";
-        this.strength = 0.1 + Math.sin(elapsedTime * 0.5) * 0.04;
-        this.windAccel = cfg.calmBaseAccel * this.strength * this.direction;
-        this.speedKmh = 6 + this.strength * 12;
+        this.strength = 0.08 + Math.sin(elapsedTime * 0.5) * 0.03;
+        this.windAccel = hazardsOn ? cfg.calmBaseAccel * this.strength * this.direction : 0;
+        this.speedKmh = hazardsOn ? 6 + this.strength * 10 : 4;
         this.updateEffects(dt, elapsedTime, 1280);
         this.syncToState();
         return;

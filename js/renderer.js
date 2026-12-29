@@ -130,6 +130,10 @@
         global.PuzzleSystem.renderWorldIndicators(ctx, state);
       }
 
+      if (global.TutorialSystem) {
+        global.TutorialSystem.renderWorldHighlight(ctx, state);
+      }
+
       if (global.HeliostatSystem) {
         const promptMirrorId = global.Player ? global.Player.nearestMirrorId : null;
         global.HeliostatSystem.renderOverlays(ctx, state, isPlaying, promptMirrorId);
@@ -149,6 +153,9 @@
         }
         if (global.WindSystem) {
           global.WindSystem.renderHud(ctx, width, state);
+        }
+        if (global.TutorialSystem) {
+          global.TutorialSystem.renderHud(ctx, width, height, state);
         }
         if (state.notification && state.notification.timer > 0 && state.notification.text) {
           this.drawNotificationToast(ctx, width, state.notification, colors);

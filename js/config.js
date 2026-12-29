@@ -5,8 +5,8 @@
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 13,
-    phaseName: "Shearing Snow Cornices",
+    phase: 14,
+    phaseName: "Level 1: Tutorial Room",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({
@@ -176,9 +176,9 @@
     levels: Object.freeze([
       Object.freeze({
         id: 1,
-        name: "Sunbreak Ridge",
+        name: "Tutorial Room",
         difficulty: "Easy",
-        description: "First beam alignment across a calm sunlit saddle.",
+        description: "Guided room: learn mirrors, beams, bridges & moving collectors.",
         elevation: "2,450 m",
         mirrors: 2,
         theme: Object.freeze({

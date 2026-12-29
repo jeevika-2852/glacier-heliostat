@@ -66,6 +66,10 @@
       global.PuzzleSystem.update(dt);
     }
 
+    if (global.TutorialSystem) {
+      global.TutorialSystem.update(dt);
+    }
+
     if (global.SnowSystem) {
       global.SnowSystem.update(
         dt,
@@ -178,6 +182,9 @@
       if (global.CorniceSystem) {
         global.CorniceSystem.reset();
       }
+      if (global.TutorialSystem) {
+        global.TutorialSystem.reset();
+      }
       if (global.Player) {
         global.Player.reset();
       }
@@ -211,6 +218,8 @@
         global.SunSystem.adjustSpeed(1);
       } else if (key === "g" && global.WindSystem) {
         global.WindSystem.triggerGust();
+      } else if (key === "h" && global.TutorialSystem) {
+        global.TutorialSystem.toggleVisible();
       }
     }
   }
@@ -307,6 +316,10 @@
 
     if (global.CorniceSystem) {
       global.CorniceSystem.init();
+    }
+
+    if (global.TutorialSystem) {
+      global.TutorialSystem.init();
     }
 
     const puzzleNextBtn = document.getElementById("puzzle-next-btn");
