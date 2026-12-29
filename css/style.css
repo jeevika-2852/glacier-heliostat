@@ -129,6 +129,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: clamp(14px, 3vw, 36px);
+  background: radial-gradient(circle at 50% 42%, rgba(5, 18, 32, 0.16), rgba(4, 14, 26, 0.44));
   pointer-events: auto;
   opacity: 1;
   transition: opacity 0.25s ease;

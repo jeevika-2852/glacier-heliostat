@@ -1,4 +1,4 @@
-/* Glacier Heliostat - Bootstrap & Entry Point (Phase 2) */
+/* Glacier Heliostat - Bootstrap & Entry Point (Phase 3) */
 
 (function (global) {
   "use strict";
@@ -25,6 +25,10 @@
 
   function update(dt) {
     const state = global.GAME_STATE;
+
+    if (global.Environment) {
+      global.Environment.update(dt);
+    }
 
     if (global.SnowSystem) {
       global.SnowSystem.update(
@@ -74,6 +78,9 @@
       const wasRunning = state.isRunning;
       global.resetGameState();
       global.GAME_STATE.isRunning = wasRunning;
+      if (global.Environment) {
+        global.Environment.syncToState();
+      }
       if (gameLoop) {
         gameLoop.resetClock();
       }
@@ -103,6 +110,10 @@
     menuBtnEl = document.getElementById("footer-menu-btn");
 
     global.GameRenderer.init(global.GAME_CONFIG.canvas.id);
+
+    if (global.Environment) {
+      global.Environment.init();
+    }
 
     if (global.SnowSystem) {
       global.SnowSystem.init(

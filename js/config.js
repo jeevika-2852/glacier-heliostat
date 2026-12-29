@@ -1,12 +1,12 @@
-/* Glacier Heliostat - Global Configuration (Phase 2) */
+/* Glacier Heliostat - Global Configuration (Phase 3) */
 
 (function (global) {
   "use strict";
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 2,
-    phaseName: "Main Menu",
+    phase: 3,
+    phaseName: "Game Environment",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({
@@ -35,7 +35,14 @@
       windGust: 12,
     }),
 
-    // Selectable alpine glacier levels (scaffolding for later gameplay phases)
+    // Environment atmosphere settings
+    environment: Object.freeze({
+      crevasseMistCount: 18,
+      spindriftCount: 22,
+      showHitboxesInDebug: true,
+    }),
+
+    // Selectable alpine glacier levels (subtle atmosphere shifts per peak)
     levels: Object.freeze([
       Object.freeze({
         id: 1,
@@ -44,6 +51,14 @@
         description: "First beam alignment across a calm sunlit saddle.",
         elevation: "2,450 m",
         mirrors: 2,
+        theme: Object.freeze({
+          skyTop: "#061526",
+          skyMid: "#103a5e",
+          skyHorizon: "#539cb5",
+          auroraA: "rgba(92, 235, 214, 0.14)",
+          auroraB: "rgba(112, 198, 255, 0.12)",
+          sunTint: "rgba(255, 224, 148, 0.38)",
+        }),
       }),
       Object.freeze({
         id: 2,
@@ -52,6 +67,14 @@
         description: "Bounce twin rays above a frozen glacial amphitheater.",
         elevation: "2,890 m",
         mirrors: 3,
+        theme: Object.freeze({
+          skyTop: "#07182c",
+          skyMid: "#11436a",
+          skyHorizon: "#65b1c9",
+          auroraA: "rgba(120, 240, 245, 0.15)",
+          auroraB: "rgba(130, 190, 255, 0.13)",
+          sunTint: "rgba(255, 236, 178, 0.36)",
+        }),
       }),
       Object.freeze({
         id: 3,
@@ -60,6 +83,14 @@
         description: "Bridge deep blue ice fissures with angled solar relays.",
         elevation: "3,310 m",
         mirrors: 4,
+        theme: Object.freeze({
+          skyTop: "#061326",
+          skyMid: "#103258",
+          skyHorizon: "#3c80a2",
+          auroraA: "rgba(82, 232, 196, 0.16)",
+          auroraB: "rgba(92, 182, 255, 0.14)",
+          sunTint: "rgba(255, 214, 128, 0.34)",
+        }),
       }),
       Object.freeze({
         id: 4,
@@ -68,6 +99,14 @@
         description: "Thread narrow light beams between crystalline ice towers.",
         elevation: "3,780 m",
         mirrors: 5,
+        theme: Object.freeze({
+          skyTop: "#051424",
+          skyMid: "#0d3556",
+          skyHorizon: "#367f99",
+          auroraA: "rgba(94, 255, 206, 0.22)",
+          auroraB: "rgba(148, 138, 255, 0.16)",
+          sunTint: "rgba(255, 224, 152, 0.32)",
+        }),
       }),
       Object.freeze({
         id: 5,
@@ -76,6 +115,14 @@
         description: "Maintain focus as alpine gusts sweep across the canyon.",
         elevation: "4,120 m",
         mirrors: 6,
+        theme: Object.freeze({
+          skyTop: "#0c1e30",
+          skyMid: "#244968",
+          skyHorizon: "#75a6be",
+          auroraA: "rgba(180, 236, 255, 0.12)",
+          auroraB: "rgba(140, 200, 230, 0.12)",
+          sunTint: "rgba(255, 244, 216, 0.36)",
+        }),
       }),
       Object.freeze({
         id: 6,
@@ -84,26 +131,42 @@
         description: "Ignite the high-altitude beacon from the final peak.",
         elevation: "4,680 m",
         mirrors: 8,
+        theme: Object.freeze({
+          skyTop: "#0a1026",
+          skyMid: "#1e2e5c",
+          skyHorizon: "#6d7fa8",
+          auroraA: "rgba(255, 194, 132, 0.14)",
+          auroraB: "rgba(116, 214, 255, 0.16)",
+          sunTint: "rgba(255, 200, 118, 0.44)",
+        }),
       }),
     ]),
 
     // Core alpine glacial palette shared across rendering phases
     colors: Object.freeze({
       skyTop: "#061526",
-      skyMid: "#0f3252",
-      skyHorizon: "#4b8ea8",
-      skyGlow: "#a9e0f0",
+      skyMid: "#103a5e",
+      skyHorizon: "#539cb5",
+      skyGlow: "#b4e6f5",
       auroraA: "rgba(92, 235, 214, 0.14)",
       auroraB: "rgba(112, 198, 255, 0.12)",
-      sunCore: "#fff8df",
-      sunGlow: "rgba(255, 214, 125, 0.36)",
-      sunRing: "rgba(255, 232, 168, 0.2)",
+      sunCore: "#fff9e6",
+      sunGlow: "rgba(255, 218, 132, 0.38)",
+      sunRing: "rgba(255, 236, 178, 0.22)",
       glacierFar: "#275d7f",
-      glacierFarLight: "#5c9ec0",
-      glacierMid: "#194563",
-      glacierMidLight: "#4c8fb5",
+      glacierFarLight: "#69abd0",
+      glacierMid: "#1a4a6b",
+      glacierMidLight: "#5396bc",
       glacierNear: "#0f2f48",
       glacierNearLight: "#2e6d94",
+      snowBright: "#f0faff",
+      snowMid: "#cce9f7",
+      snowShadow: "#8cc2dc",
+      iceTop: "#c4ecfc",
+      iceMid: "#4ca2c9",
+      iceDeep: "#184f73",
+      iceAbyss: "#04111f",
+      crevasseGlow: "rgba(92, 216, 245, 0.32)",
       iceSurfaceTop: "#d7f2ff",
       iceSurfaceBottom: "#17425e",
       horizonLine: "rgba(225, 246, 255, 0.52)",
@@ -112,8 +175,8 @@
       textMuted: "#a4cddf",
       accentCyan: "#7be2f5",
       accentGold: "#ffd274",
-      panelBg: "rgba(6, 17, 28, 0.66)",
-      panelBorder: "rgba(165, 232, 250, 0.3)",
+      panelBg: "rgba(6, 17, 28, 0.68)",
+      panelBorder: "rgba(165, 232, 250, 0.32)",
     }),
 
     // Initial diagnostic overlay visibility

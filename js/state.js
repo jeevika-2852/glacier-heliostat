@@ -1,4 +1,4 @@
-/* Glacier Heliostat - Global Game State (Phase 2) */
+/* Glacier Heliostat - Global Game State (Phase 3) */
 
 (function (global) {
   "use strict";
@@ -62,7 +62,7 @@
         },
       },
 
-      // Entity registries reserved for future development phases
+      // Entity & world registries reserved for future development phases
       entities: {
         sun: null,
         heliostats: [],
@@ -70,6 +70,7 @@
         targets: [],
         particles: [],
         snowflakes: [],
+        world: null,
       },
     };
   }
@@ -80,11 +81,13 @@
     const preservedScreen = state ? { ...state.screen } : null;
     const preservedDebug = state ? state.showDebug : global.GAME_CONFIG.debug.showByDefault;
     const preservedSnow = state ? state.entities.snowflakes : [];
+    const preservedWorld = state ? state.entities.world : null;
     const fresh = createInitialState();
 
     fresh.highScore = preservedHighScore;
     fresh.showDebug = preservedDebug;
     fresh.entities.snowflakes = preservedSnow;
+    fresh.entities.world = preservedWorld;
     if (preservedScreen) {
       fresh.screen = preservedScreen;
     }
