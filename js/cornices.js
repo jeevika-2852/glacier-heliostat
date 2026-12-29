@@ -41,7 +41,7 @@
 
   const LEVEL_PACE = Object.freeze({
     1: 0.85,
-    2: 0.94,
+    2: 1.18, // Level 2: High-Pressure Finale
     3: 1.0,
     4: 1.12,
     5: 1.24,

@@ -6,7 +6,7 @@
   // Subtle per-level wind strength multiplier (higher peaks bring fiercer gusts)
   const LEVEL_WIND_MULT = Object.freeze({
     1: 0.82,
-    2: 0.92,
+    2: 1.24, // Level 2: High-Pressure Finale
     3: 1.0,
     4: 1.1,
     5: 1.28,

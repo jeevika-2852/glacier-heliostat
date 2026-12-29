@@ -199,6 +199,8 @@
   const OpticsSystem = {
     collectors: [],
     tracks: TRACK_DEFS,
+    // 2. High-Pressure Finale (Level 2) complex track layout
+    finaleTracks: false,
     trackSpeedOverrides: { west: null, east: null },
     primaryBeams: [], // Direct sun -> mirror rays
     reflectedBeams: [], // Mirror -> mirror / collector / terrain rays
@@ -257,6 +259,10 @@
       this.trackSpeedOverrides.east = typeof eastSpeed === "number" ? eastSpeed : null;
     },
 
+    setTrackProfile(profile) {
+      this.finaleTracks = profile === "finale";
+    },
+
     getIlluminatedCount() {
       return this.collectors.filter((c) => c.hitThisFrame).length;
     },
@@ -303,11 +309,14 @@
         const speed = typeof speedOverride === "number" ? speedOverride : track.speed;
         const u = 0.5 + 0.46 * Math.sin(elapsedTime * speed * Math.PI * 2 + track.phaseOffset);
         const sample = sampleTrack(track, u);
+        // Complex harmonic vertical wave on Level 2 High-Pressure Finale tracks
+        const waveAmp = this.finaleTracks ? (c.trackKey === "west" ? 26 : 32) : 0;
+        const waveY = waveAmp * Math.sin(u * Math.PI * 2 + (c.trackKey === "west" ? 0 : Math.PI));
         c.trackU = u;
         c.x = sample.x;
-        c.baseY = sample.y;
-        c.lensY = sample.y - 26;
-        c.slopeAngleDeg = sample.slopeAngleDeg;
+        c.baseY = sample.y + waveY;
+        c.lensY = c.baseY - 26;
+        c.slopeAngleDeg = sample.slopeAngleDeg + (waveAmp ? Math.cos(u * Math.PI * 2) * 14 : 0);
       }
     },
 
@@ -583,14 +592,31 @@
           ctx.fill();
         });
 
-        // Dark structural cable / rail underside
+        // Dark structural cable / rail underside (follows complex wave on Level 2 Finale)
+        const sampleCount = this.finaleTracks ? 24 : 1;
+        const drawCurve = (yOffset) => {
+          ctx.beginPath();
+          if (!this.finaleTracks) {
+            ctx.moveTo(track.x1, track.y1 + yOffset);
+            ctx.quadraticCurveTo(midX, midY + yOffset, track.x2, track.y2 + yOffset);
+          } else {
+            const waveAmp = key === "west" ? 26 : 32;
+            const phase = key === "west" ? 0 : Math.PI;
+            for (let s = 0; s <= sampleCount; s += 1) {
+              const u = s / sampleCount;
+              const pt = sampleTrack(track, u);
+              const wy = waveAmp * Math.sin(u * Math.PI * 2 + phase);
+              if (s === 0) ctx.moveTo(pt.x, pt.y + wy + yOffset);
+              else ctx.lineTo(pt.x, pt.y + wy + yOffset);
+            }
+          }
+          ctx.stroke();
+        };
+
         ctx.strokeStyle = "rgba(18, 48, 72, 0.85)";
         ctx.lineWidth = 6;
         ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(track.x1, track.y1);
-        ctx.quadraticCurveTo(midX, midY, track.x2, track.y2);
-        ctx.stroke();
+        drawCurve(0);
 
         // Frosted cyan rail guide gleam (illuminates gold/emerald while shuttle is lit!)
         ctx.strokeStyle =
@@ -598,12 +624,11 @@
             ? "rgba(134, 255, 208, 0.9)"
             : isLit
               ? "rgba(255, 224, 132, 0.88)"
-              : "rgba(164, 232, 250, 0.68)";
+              : this.finaleTracks
+                ? "rgba(255, 198, 128, 0.72)"
+                : "rgba(164, 232, 250, 0.68)";
         ctx.lineWidth = isLit ? 3 : 2;
-        ctx.beginPath();
-        ctx.moveTo(track.x1, track.y1 - 1);
-        ctx.quadraticCurveTo(midX, midY - 1, track.x2, track.y2 - 1);
-        ctx.stroke();
+        drawCurve(-1);
 
         ctx.restore();
       });

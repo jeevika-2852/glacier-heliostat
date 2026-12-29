@@ -17,15 +17,18 @@
       rewardPoints: 300,
     }),
     2: Object.freeze({
-      name: "Twin Basin Sweep",
-      objective: "Continuously illuminate C4 and static receiver C2",
-      requiredIds: Object.freeze(["C4", "C2"]),
-      lockSeconds: 2.6,
-      graceSeconds: 0.28,
-      westSpeed: 0.18,
-      eastSpeed: 0.16,
-      startHour: 11.2,
-      rewardPoints: 400,
+      name: "High-Pressure Finale",
+      objective: "Lock C4, C5 & C2 while securing 2 energy tokens in fierce gusts",
+      requiredIds: Object.freeze(["C4", "C5", "C2"]),
+      requiredTokens: 2,
+      trackProfile: "finale",
+      lockSeconds: 3.2,
+      graceSeconds: 0.2,
+      westSpeed: 0.26,
+      eastSpeed: 0.24,
+      startHour: 11.0,
+      sunSpeed: 1.5,
+      rewardPoints: 900,
     }),
     3: Object.freeze({
       name: "Crevasse Tracking",
@@ -128,10 +131,13 @@
         };
       });
 
-      // Apply puzzle-specific moving collector track speeds
+      // Apply puzzle-specific moving collector track speeds & profile
       if (global.OpticsSystem) {
         if (typeof global.OpticsSystem.setTrackSpeeds === "function") {
           global.OpticsSystem.setTrackSpeeds(this.definition.westSpeed, this.definition.eastSpeed);
+        }
+        if (typeof global.OpticsSystem.setTrackProfile === "function") {
+          global.OpticsSystem.setTrackProfile(this.definition.trackProfile || "standard");
         }
         // Mark required targets so continuous lock governs their energized state
         global.OpticsSystem.collectors.forEach((c) => {
@@ -139,9 +145,13 @@
         });
       }
 
-      // Position sun at a clear, playable starting hour for the puzzle
+      // Position sun at a clear, playable starting hour (& speed for High-Pressure Finale)
       if (global.SunSystem) {
         global.SunSystem.hours = this.definition.startHour;
+        global.SunSystem.speed =
+          typeof this.definition.sunSpeed === "number"
+            ? this.definition.sunSpeed
+            : global.GAME_CONFIG.sun.defaultSpeed;
         global.SunSystem.recompute();
         global.SunSystem.syncToState();
       }
@@ -190,8 +200,10 @@
         titleEl.textContent = `${this.definition.name} — Solved!`;
       }
       if (metaEl) {
+        const tokGoal = this.definition.requiredTokens || 0;
+        const tokCopy = tokGoal > 0 ? ` · ${tokGoal} tokens secured` : "";
         metaEl.textContent =
-          `Continuous lock achieved on ${this.definition.requiredIds.join(", ")} ` +
+          `Continuous lock achieved on ${this.definition.requiredIds.join(", ")}${tokCopy} ` +
           `(+${this.definition.rewardPoints} pts · ${global.GAME_STATE.runTime.toFixed(1)}s)`;
       }
       if (nextBtn) {
@@ -399,9 +411,13 @@
         );
       }
 
-      // Check puzzle victory
+      // Check puzzle victory (all required collectors locked AND any required tokens secured)
       const allLocked = def.requiredIds.every((cid) => this.locks[cid] && this.locks[cid].locked);
-      if (allLocked) {
+      const reqTokens = def.requiredTokens || 0;
+      const securedTokens = global.TokenSystem ? global.TokenSystem.getSecuredCount() : 0;
+      const tokensDone = securedTokens >= reqTokens;
+
+      if (allLocked && tokensDone) {
         this.solved = true;
         this.solvedTime = 0;
         state.score += def.rewardPoints;
@@ -417,6 +433,12 @@
           global.showNotification(`★ ${def.name} SOLVED! (+${def.rewardPoints})`, 3.6);
         }
         this.showSolvedBanner();
+      } else if (allLocked && !tokensDone && this.feedbackTone !== "warn") {
+        this.setFeedback(
+          `All beams locked! Secure ${reqTokens - securedTokens} more token(s) with E.`,
+          "good",
+          1.4
+        );
       }
 
       this.syncToState();
@@ -555,8 +577,11 @@
       const y = 16;
       const rowH = 19;
       const req = this.definition.requiredIds;
-      const w = 232;
-      const h = 58 + req.length * rowH + (this.feedbackText && this.feedbackTimer > 0 ? 18 : 0);
+      const reqTokens = this.definition.requiredTokens || 0;
+      const extraRows = reqTokens > 0 ? 1 : 0;
+      const w = 240;
+      const h =
+        58 + (req.length + extraRows) * rowH + (this.feedbackText && this.feedbackTimer > 0 ? 18 : 0);
 
       ctx.save();
       ctx.fillStyle = "rgba(6, 20, 35, 0.78)";
@@ -626,9 +651,35 @@
         ctx.textAlign = "left";
       });
 
+      // Optional token protection goal row (Level 2: High-Pressure Finale)
+      if (reqTokens > 0) {
+        const secured = global.TokenSystem ? global.TokenSystem.getSecuredCount() : 0;
+        const frac = Math.min(1, secured / reqTokens);
+        const ry = y + 46 + req.length * rowH;
+
+        ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.fillStyle = secured >= reqTokens ? "#8ef7cc" : "#9adcf7";
+        ctx.fillText("TOK", x + 12, ry + 1);
+
+        ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+        ctx.beginPath();
+        ctx.roundRect(x + 46, ry + 3, 128, 7, 4);
+        ctx.fill();
+        if (frac > 0) {
+          ctx.fillStyle = secured >= reqTokens ? "#6ef2c2" : "#7be2f5";
+          ctx.beginPath();
+          ctx.roundRect(x + 46, ry + 3, Math.max(4, 128 * frac), 7, 4);
+          ctx.fill();
+        }
+        ctx.textAlign = "right";
+        ctx.fillStyle = secured >= reqTokens ? "#8ef7cc" : "#d8eef8";
+        ctx.fillText(`${secured}/${reqTokens}`, x + w - 12, ry + 1);
+        ctx.textAlign = "left";
+      }
+
       // Live alignment / lock feedback ticker line
       if (this.feedbackText && this.feedbackTimer > 0) {
-        const fy = y + 48 + req.length * rowH;
+        const fy = y + 48 + (req.length + extraRows) * rowH;
         const color =
           this.feedbackTone === "solved"
             ? "#8ef7cc"

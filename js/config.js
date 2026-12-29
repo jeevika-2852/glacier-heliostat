@@ -5,8 +5,8 @@
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 14,
-    phaseName: "Level 1: Tutorial Room",
+    phase: 15,
+    phaseName: "Level 2: High-Pressure Finale",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({
@@ -192,18 +192,18 @@
       }),
       Object.freeze({
         id: 2,
-        name: "Frostmirror Basin",
-        difficulty: "Easy",
-        description: "Bounce twin rays above a frozen glacial amphitheater.",
-        elevation: "2,890 m",
-        mirrors: 3,
+        name: "High-Pressure Finale",
+        difficulty: "Hard",
+        description: "Coordinate mirrors, fast bridge shuttles, gusts, cornices & tokens.",
+        elevation: "4,420 m",
+        mirrors: 5,
         theme: Object.freeze({
-          skyTop: "#07182c",
-          skyMid: "#11436a",
-          skyHorizon: "#65b1c9",
-          auroraA: "rgba(120, 240, 245, 0.15)",
-          auroraB: "rgba(130, 190, 255, 0.13)",
-          sunTint: "rgba(255, 236, 178, 0.36)",
+          skyTop: "#091229",
+          skyMid: "#1b2e5e",
+          skyHorizon: "#756a9c",
+          auroraA: "rgba(255, 198, 128, 0.16)",
+          auroraB: "rgba(108, 224, 255, 0.16)",
+          sunTint: "rgba(255, 212, 132, 0.44)",
         }),
       }),
       Object.freeze({
