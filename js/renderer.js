@@ -1,4 +1,4 @@
-/* Glacier Heliostat - HTML5 Canvas Renderer (Phase 3) */
+/* Glacier Heliostat - HTML5 Canvas Renderer (Phase 4) */
 
 (function (global) {
   "use strict";
@@ -60,12 +60,24 @@
       const state = global.GAME_STATE;
       const { colors } = global.GAME_CONFIG;
       const { width, height } = state.screen;
+      const isPlaying =
+        state.status === global.GAME_STATUS.PLAYING || state.status === global.GAME_STATUS.READY;
 
       this.clear();
 
       // Render detailed single-screen alpine icefield environment
       if (global.Environment) {
         global.Environment.render(ctx, width, height, state);
+
+        if (typeof global.Environment.renderInteractables === "function") {
+          const nearestId = global.Player ? global.Player.nearestInteractableId : null;
+          global.Environment.renderInteractables(ctx, state.elapsedTime, nearestId, isPlaying);
+        }
+      }
+
+      // Render alpine explorer character
+      if (global.Player) {
+        global.Player.render(ctx, state);
       }
 
       // Continuous parallax snowfall drifting across the alpine world
@@ -73,16 +85,22 @@
         global.SnowSystem.render(ctx);
       }
 
-      // Keep active gameplay world clear; display only a compact level badge pill
-      if (state.status === global.GAME_STATUS.PLAYING || state.status === global.GAME_STATUS.READY) {
+      // Compact HUD during active play
+      if (isPlaying) {
         this.drawLevelHudPill(ctx, width, state, colors);
+        if (state.notification && state.notification.timer > 0 && state.notification.text) {
+          this.drawNotificationToast(ctx, width, state.notification, colors);
+        }
       }
 
-      // Developer telemetry & collision bounds (toggle with D)
+      // Developer telemetry & collision bounds (toggle with T or F3)
       if (state.showDebug) {
         this.drawCalibrationGrid(ctx, width, height, colors);
         if (global.Environment) {
           global.Environment.drawDebugBounds(ctx);
+        }
+        if (global.Player) {
+          global.Player.drawDebugBounds(ctx);
         }
         this.drawTelemetryPanel(ctx, state, colors);
       }
@@ -116,7 +134,7 @@
         global.GAME_CONFIG.levels.find((l) => l.id === state.level) ||
         global.GAME_CONFIG.levels[0];
 
-      const label = `LVL ${level.id} · ${level.name.toUpperCase()} · ${level.elevation}`;
+      const label = `LVL ${level.id} · ${level.name.toUpperCase()}  |  SCORE ${state.score}`;
       ctx.save();
       ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       const textWidth = ctx.measureText(label).width;
@@ -125,7 +143,7 @@
       const x = (width - pillW) / 2;
       const y = 18;
 
-      ctx.fillStyle = "rgba(6, 20, 35, 0.66)";
+      ctx.fillStyle = "rgba(6, 20, 35, 0.72)";
       ctx.strokeStyle = "rgba(165, 232, 250, 0.36)";
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -140,13 +158,40 @@
       ctx.restore();
     },
 
+    drawNotificationToast(ctx, width, notification, colors) {
+      const alpha = Math.min(1, notification.timer * 1.6);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '500 13px "Segoe UI", system-ui, sans-serif';
+      const textWidth = ctx.measureText(notification.text).width;
+      const pillW = textWidth + 36;
+      const pillH = 32;
+      const x = (width - pillW) / 2;
+      const y = 58;
+
+      ctx.fillStyle = "rgba(7, 25, 42, 0.86)";
+      ctx.strokeStyle = "rgba(255, 210, 116, 0.55)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, pillW, pillH, 999);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = colors.accentGold;
+      ctx.fillText(notification.text, width / 2, y + pillH / 2 + 0.5);
+      ctx.restore();
+    },
+
     drawTelemetryPanel(ctx, state, colors) {
       const x = 20;
       const y = 20;
-      const panelW = 264;
-      const panelH = 152;
+      const panelW = 282;
+      const panelH = 188;
 
       const world = state.entities.world;
+      const p = state.entities.player;
       const platCount = world ? world.groundBlocks.length + world.platforms.length : 0;
       const bridgeCount = world ? world.bridges.length : 0;
       const crevasseCount = world ? world.crevasses.length : 0;
@@ -165,18 +210,25 @@
       ctx.textBaseline = "top";
 
       const lines = [
-        `STATE   : ${state.status.toUpperCase()}`,
-        `LEVEL   : ${state.level}`,
+        `STATE   : ${state.status.toUpperCase()}  LVL ${state.level}`,
         `FPS     : ${state.fps.toFixed(1)}  (dt ${(state.deltaTime * 1000).toFixed(1)} ms)`,
         `FRAME   : ${state.frameCount}`,
-        `TIME    : ${state.elapsedTime.toFixed(2)} s`,
         `WORLD   : ${platCount}P · ${bridgeCount}B · ${crevasseCount}C`,
+        p
+          ? `PLAYER  : (${Math.round(p.x)}, ${Math.round(p.y)}) ${p.animState.toUpperCase()}`
+          : "PLAYER  : --",
+        p
+          ? `VEL     : (${Math.round(p.vx)}, ${Math.round(p.vy)})`
+          : "VEL     : --",
+        p
+          ? `GROUND  : ${p.groundType}`
+          : "GROUND  : --",
         `CANVAS  : ${state.screen.width}x${state.screen.height} @${state.screen.dpr}x`,
       ];
 
       ctx.fillStyle = colors.accentCyan;
       lines.forEach((line, idx) => {
-        ctx.fillText(line, x + 14, y + 14 + idx * 18);
+        ctx.fillText(line, x + 14, y + 14 + idx * 19);
       });
 
       ctx.restore();

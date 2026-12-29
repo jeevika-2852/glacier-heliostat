@@ -1,4 +1,4 @@
-/* Glacier Heliostat - Global Game State (Phase 3) */
+/* Glacier Heliostat - Global Game State (Phase 4) */
 
 (function (global) {
   "use strict";
@@ -31,6 +31,12 @@
       lives: 3,
       energy: 100,
 
+      // Transient world message toast
+      notification: {
+        text: "",
+        timer: 0,
+      },
+
       // Timing & loop telemetry
       elapsedTime: 0,
       runTime: 0,
@@ -52,7 +58,7 @@
       // UI / developer flags
       showDebug: config.debug.showByDefault,
 
-      // Input state containers (populated in upcoming phases)
+      // Input state containers
       input: {
         keys: {},
         pointer: {
@@ -62,12 +68,14 @@
         },
       },
 
-      // Entity & world registries reserved for future development phases
+      // Entity & world registries
       entities: {
+        player: null,
         sun: null,
         heliostats: [],
         mirrors: [],
         targets: [],
+        interactables: [],
         particles: [],
         snowflakes: [],
         world: null,
@@ -94,6 +102,15 @@
 
     global.GAME_STATE = fresh;
     return global.GAME_STATE;
+  }
+
+  function showNotification(text, duration) {
+    const state = global.GAME_STATE;
+    if (!state) {
+      return;
+    }
+    state.notification.text = text;
+    state.notification.timer = typeof duration === "number" ? duration : 2.6;
   }
 
   function setGameStatus(nextStatus) {
@@ -145,6 +162,14 @@
     state.energy = 100;
     state.exitConfirmed = false;
     state.menuPanel = "main";
+    state.notification.text = "";
+    state.notification.timer = 0;
+    if (global.Environment && typeof global.Environment.resetInteractables === "function") {
+      global.Environment.resetInteractables();
+    }
+    if (global.Player && typeof global.Player.reset === "function") {
+      global.Player.reset();
+    }
     setGameStatus(GAME_STATUS.PLAYING);
   }
 
@@ -155,12 +180,15 @@
     }
     state.exitConfirmed = false;
     state.menuPanel = panel || "main";
+    state.notification.text = "";
+    state.notification.timer = 0;
     setGameStatus(GAME_STATUS.MENU);
   }
 
   global.GAME_STATUS = GAME_STATUS;
   global.GAME_STATE = createInitialState();
   global.resetGameState = resetGameState;
+  global.showNotification = showNotification;
   global.setGameStatus = setGameStatus;
   global.togglePause = togglePause;
   global.selectLevel = selectLevel;

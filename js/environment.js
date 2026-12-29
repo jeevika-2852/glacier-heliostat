@@ -114,11 +114,60 @@
       { x: 862, y: 188 },
       { x: 1112, y: 146 },
     ]),
+
+    // Interactive alpine expedition objects placed directly on world surfaces
+    interactableDefs: Object.freeze([
+      Object.freeze({
+        id: "west-beacon",
+        kind: "beacon",
+        label: "Weather Beacon",
+        x: 248,
+        y: 522,
+        points: 50,
+        color: "#7be2f5",
+        messageOn: "Weather Beacon online — bridge telemetry active (+50)",
+        messageOff: "Weather Beacon entered standby mode.",
+      }),
+      Object.freeze({
+        id: "overlook-scope",
+        kind: "telescope",
+        label: "Solar Sightline",
+        x: 186,
+        y: 394,
+        points: 75,
+        color: "#ffd274",
+        messageOn: "Solar sightline calibrated to the summit saddle (+75)",
+        messageOff: "Solar sightline folded away.",
+      }),
+      Object.freeze({
+        id: "central-pedestal",
+        kind: "pedestal",
+        label: "Heliostat Plinth",
+        x: 640,
+        y: 508,
+        points: 100,
+        color: "#ffd274",
+        messageOn: "Central Heliostat Plinth energized! (+100)",
+        messageOff: "Central Heliostat Plinth powered down.",
+      }),
+      Object.freeze({
+        id: "east-cache",
+        kind: "cache",
+        label: "Solar Cache",
+        x: 1094,
+        y: 374,
+        points: 100,
+        color: "#8ce8b8",
+        messageOn: "Expedition Solar Cache unlocked — crystal cell recovered (+100)",
+        messageOff: "Expedition Solar Cache sealed.",
+      }),
+    ]),
   });
 
   const Environment = {
     mistParticles: [],
     spindriftParticles: [],
+    interactables: [],
 
     init() {
       this.mistParticles = [];
@@ -154,7 +203,17 @@
         });
       }
 
+      this.resetInteractables();
       this.syncToState();
+    },
+
+    resetInteractables() {
+      this.interactables = WORLD_DATA.interactableDefs.map((def) => ({
+        ...def,
+        active: false,
+        activatedOnce: false,
+      }));
+      global.GAME_STATE.entities.interactables = this.interactables;
     },
 
     syncToState() {
@@ -166,6 +225,252 @@
         glaciers: WORLD_DATA.glaciers,
         sunPos: WORLD_DATA.sunPos,
       };
+      global.GAME_STATE.entities.interactables = this.interactables;
+    },
+
+    getBridgeSurfaceY(bridge, x) {
+      const span = bridge.x2 - bridge.x1;
+      if (span <= 0) {
+        return bridge.y1;
+      }
+      const midX = (bridge.x1 + bridge.x2) / 2;
+      const midY = (bridge.y1 + bridge.y2) / 2 - bridge.archDrop;
+      // Solve quadratic Bezier x(u) = (1-u)^2*x1 + 2*(1-u)*u*midX + u^2*x2 (midpoint = linear here)
+      const u = Math.min(1, Math.max(0, (x - bridge.x1) / span));
+      const inv = 1 - u;
+      return inv * inv * bridge.y1 + 2 * inv * u * midY + u * u * bridge.y2;
+    },
+
+    resolveGround(centerX, halfW, prevFootY, nextFootY, vy) {
+      if (vy < 0) {
+        return null;
+      }
+
+      const candidates = [];
+      const tolerance = 12;
+
+      // Main solid icefield blocks
+      WORLD_DATA.groundBlocks.forEach((b) => {
+        if (centerX + halfW > b.x && centerX - halfW < b.x + b.w) {
+          if (prevFootY <= b.y + tolerance && nextFootY >= b.y) {
+            candidates.push({ id: b.id, kind: "ground", y: b.y });
+          }
+        }
+      });
+
+      // Elevated one-way frozen platforms
+      WORLD_DATA.platforms.forEach((p) => {
+        if (centerX + halfW > p.x && centerX - halfW < p.x + p.w) {
+          if (prevFootY <= p.y + tolerance && nextFootY >= p.y) {
+            candidates.push({ id: p.id, kind: "platform", y: p.y });
+          }
+        }
+      });
+
+      // Curved ice bridges spanning both crevasses
+      WORLD_DATA.bridges.forEach((br) => {
+        if (centerX >= br.x1 - 4 && centerX <= br.x2 + 4) {
+          const surfaceY = this.getBridgeSurfaceY(br, centerX);
+          if (prevFootY <= surfaceY + tolerance + 6 && nextFootY >= surfaceY - 2) {
+            candidates.push({ id: br.id, kind: "bridge", y: surfaceY });
+          }
+        }
+      });
+
+      if (candidates.length === 0) {
+        return null;
+      }
+
+      // Return the highest valid landing surface crossed this frame
+      candidates.sort((a, b) => a.y - b.y);
+      return candidates[0];
+    },
+
+    findShadowSurfaceY(x, footY) {
+      let best = null;
+      const consider = (y) => {
+        if (y >= footY - 8 && (best === null || y < best)) {
+          best = y;
+        }
+      };
+
+      WORLD_DATA.groundBlocks.forEach((b) => {
+        if (x >= b.x && x <= b.x + b.w) {
+          consider(b.y);
+        }
+      });
+      WORLD_DATA.platforms.forEach((p) => {
+        if (x >= p.x && x <= p.x + p.w) {
+          consider(p.y);
+        }
+      });
+      WORLD_DATA.bridges.forEach((br) => {
+        if (x >= br.x1 && x <= br.x2) {
+          consider(this.getBridgeSurfaceY(br, x));
+        }
+      });
+
+      return best;
+    },
+
+    findNearestInteractable(x, y, maxRadius) {
+      let best = null;
+      let bestDist = maxRadius;
+
+      for (let i = 0; i < this.interactables.length; i += 1) {
+        const obj = this.interactables[i];
+        const dx = obj.x - x;
+        const dy = (obj.y - 22) - y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= bestDist) {
+          bestDist = dist;
+          best = obj;
+        }
+      }
+      return best;
+    },
+
+    interactWith(id) {
+      const obj = this.interactables.find((item) => item.id === id);
+      if (!obj) {
+        return { ok: false };
+      }
+
+      const firstTime = !obj.activatedOnce;
+      obj.active = !obj.active;
+      if (obj.active) {
+        obj.activatedOnce = true;
+      }
+
+      return {
+        ok: true,
+        id: obj.id,
+        x: obj.x,
+        y: obj.y,
+        color: obj.color,
+        firstTime: firstTime && obj.active,
+        points: obj.points,
+        message: obj.active ? obj.messageOn : obj.messageOff,
+      };
+    },
+
+    renderInteractables(ctx, t, nearestId, showPrompts) {
+      this.interactables.forEach((obj) => {
+        const isNear = showPrompts && obj.id === nearestId;
+        const pulse = Math.sin(t * 2.6 + obj.x * 0.02) * 0.5 + 0.5;
+
+        ctx.save();
+        ctx.translate(obj.x, obj.y);
+
+        // Ambient active halo
+        if (obj.active || isNear) {
+          const glowR = obj.active ? 34 + pulse * 10 : 24 + pulse * 6;
+          const aura = ctx.createRadialGradient(0, -24, 4, 0, -24, glowR);
+          aura.addColorStop(0, obj.active ? `${obj.color}88` : "rgba(255, 255, 255, 0.25)");
+          aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(0, -24, glowR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (obj.kind === "beacon") {
+          ctx.fillStyle = "#2b4257";
+          ctx.fillRect(-5, -34, 10, 34);
+          ctx.fillStyle = "#5c7a94";
+          ctx.beginPath();
+          ctx.roundRect(-10, -8, 20, 8, 2);
+          ctx.fill();
+          ctx.fillStyle = obj.active ? "#7be2f5" : "#40586d";
+          ctx.beginPath();
+          ctx.arc(0, -37, 7, 0, Math.PI * 2);
+          ctx.fill();
+          if (obj.active) {
+            ctx.fillStyle = "#effcff";
+            ctx.beginPath();
+            ctx.arc(0, -37, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (obj.kind === "telescope") {
+          ctx.strokeStyle = "#364f66";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-10, 0);
+          ctx.lineTo(0, -22);
+          ctx.lineTo(10, 0);
+          ctx.stroke();
+          ctx.save();
+          ctx.translate(0, -24);
+          ctx.rotate(-0.48);
+          ctx.fillStyle = obj.active ? "#ffd274" : "#8098ad";
+          ctx.beginPath();
+          ctx.roundRect(-12, -4, 26, 8, 3);
+          ctx.fill();
+          ctx.fillStyle = obj.active ? "#fff8df" : "#b8d0e2";
+          ctx.fillRect(11, -3.5, 4, 7);
+          ctx.restore();
+        } else if (obj.kind === "pedestal") {
+          ctx.fillStyle = "#274157";
+          ctx.beginPath();
+          ctx.moveTo(-16, 0);
+          ctx.lineTo(-10, -26);
+          ctx.lineTo(10, -26);
+          ctx.lineTo(16, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "rgba(186, 232, 248, 0.45)";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.save();
+          ctx.translate(0, -36);
+          ctx.rotate(obj.active ? t * 0.9 : 0.4);
+          ctx.fillStyle = obj.active ? "#ffd274" : "#5e7d96";
+          ctx.strokeStyle = "#fff6d8";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(-12, -3, 24, 6, 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        } else if (obj.kind === "cache") {
+          ctx.fillStyle = "#2d4c5e";
+          ctx.beginPath();
+          ctx.roundRect(-15, -20, 30, 20, 4);
+          ctx.fill();
+          ctx.fillStyle = obj.active ? "#8ce8b8" : "#5e7d96";
+          ctx.fillRect(-15, -13, 30, 4);
+          ctx.strokeStyle = obj.active ? "#d9ffea" : "rgba(186, 232, 248, 0.4)";
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(-14, -19, 28, 18);
+          if (obj.active) {
+            ctx.fillStyle = "#e8fff2";
+            ctx.beginPath();
+            ctx.arc(0, -26 - pulse * 3, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Crisp floating [E] interaction badge when explorer is nearby
+        if (isNear) {
+          const floatY = -58 - pulse * 4;
+          ctx.fillStyle = "rgba(6, 20, 35, 0.88)";
+          ctx.strokeStyle = obj.color;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.roundRect(-48, floatY - 12, 96, 24, 999);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#effaff";
+          ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+          ctx.fillText(`[E] ${obj.active ? "TOGGLE" : "USE"}`, 0, floatY + 0.5);
+        }
+
+        ctx.restore();
+      });
     },
 
     getPlatforms() {

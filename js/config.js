@@ -1,12 +1,12 @@
-/* Glacier Heliostat - Global Configuration (Phase 3) */
+/* Glacier Heliostat - Global Configuration (Phase 4) */
 
 (function (global) {
   "use strict";
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 3,
-    phaseName: "Game Environment",
+    phase: 4,
+    phaseName: "Player Character",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({
@@ -22,6 +22,26 @@
       targetFps: 60,
       maxDeltaTime: 0.05, // Clamps dt (50 ms) to keep simulation stable
       fpsSmoothing: 0.9,
+    }),
+
+    // Explorer character physics & dimensions
+    player: Object.freeze({
+      width: 28,
+      height: 50,
+      spawnX: 140,
+      spawnY: 472, // Feet rest cleanly at west-terrace y = 522
+      maxSpeed: 295,
+      accelGround: 2400,
+      decelGround: 2100,
+      accelAir: 1550,
+      decelAir: 420,
+      gravity: 1650,
+      jumpVelocity: -750, // ~170px max jump height (reaches every elevated ledge)
+      maxFallSpeed: 980,
+      coyoteTime: 0.11,
+      jumpBufferTime: 0.11,
+      interactRadius: 68,
+      respawnY: 775,
     }),
 
     // Parallax snowfall atmosphere settings
