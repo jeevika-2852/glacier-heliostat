@@ -6,7 +6,11 @@
   const GAME_KEYS = new Set(["arrowleft", "arrowright", "arrowup", "arrowdown", " "]);
   let statusEl = null;
   let menuBtnEl = null;
+  let controlsBtnEl = null;
+  let pauseOverlayEl = null;
+  let controlsModalEl = null;
   let gameLoop = null;
+  let controlsOpen = false;
 
   function syncStatusIndicator() {
     const state = global.GAME_STATE;
@@ -22,6 +26,39 @@
       const inMenu = state.status === global.GAME_STATUS.MENU;
       menuBtnEl.hidden = inMenu;
     }
+
+    if (pauseOverlayEl) {
+      pauseOverlayEl.hidden = !state.isPaused || controlsOpen;
+    }
+
+    if (controlsModalEl) {
+      controlsModalEl.hidden = !controlsOpen;
+    }
+
+    if (global.HudUI) {
+      global.HudUI.sync(true);
+    }
+  }
+
+  function restartCurrentLevel() {
+    const state = global.GAME_STATE;
+    controlsOpen = false;
+    global.startLevel(state.level || 1);
+    if (gameLoop) {
+      gameLoop.resetClock();
+    }
+    if (global.MenuUI) {
+      global.MenuUI.sync();
+    }
+    if (typeof global.showNotification === "function") {
+      global.showNotification(`Level ${state.level} restarted`, 1.5);
+    }
+    syncStatusIndicator();
+  }
+
+  function toggleControlsModal(forceState) {
+    controlsOpen = typeof forceState === "boolean" ? forceState : !controlsOpen;
+    syncStatusIndicator();
   }
 
   function toLogicalCoords(event) {
@@ -135,25 +172,43 @@
     }
 
     if (key === "escape") {
-      // Exit mirror calibration first before returning to Main Menu
+      // 1. Close Controls overlay if open
+      if (controlsOpen) {
+        toggleControlsModal(false);
+        return;
+      }
+      // 2. Exit mirror calibration first
       if (global.HeliostatSystem && global.HeliostatSystem.exitCalibration()) {
         return;
       }
-      if (global.MenuUI) {
-        global.MenuUI.handleEscape();
+      // 3. In Main Menu, go back from sub-panels
+      if (state.status === global.GAME_STATUS.MENU) {
+        if (global.MenuUI) {
+          global.MenuUI.handleEscape();
+        }
+        return;
       }
-      return;
-    }
-
-    if (key === "p") {
+      // 4. During gameplay, ESC toggles Pause!
       global.togglePause();
       if (global.MenuUI) {
         global.MenuUI.sync();
       }
-      if (global.HudUI) {
-        global.HudUI.sync(true);
+      syncStatusIndicator();
+      return;
+    }
+
+    if (key === "p") {
+      controlsOpen = false;
+      global.togglePause();
+      if (global.MenuUI) {
+        global.MenuUI.sync();
       }
       syncStatusIndicator();
+      return;
+    }
+
+    if (key === "i") {
+      toggleControlsModal();
       return;
     }
 
@@ -163,10 +218,21 @@
         event.preventDefault();
       }
       state.showDebug = !state.showDebug;
+      if (global.HudUI) {
+        global.HudUI.sync(true);
+      }
       return;
     }
 
     if (key === "r") {
+      // During gameplay or pause, R cleanly restarts the current level
+      if (
+        state.status === global.GAME_STATUS.PLAYING ||
+        state.status === global.GAME_STATUS.PAUSED
+      ) {
+        restartCurrentLevel();
+        return;
+      }
       const wasRunning = state.isRunning;
       global.resetGameState();
       global.GAME_STATE.isRunning = wasRunning;
@@ -207,9 +273,6 @@
       }
       if (global.MenuUI) {
         global.MenuUI.sync();
-      }
-      if (global.HudUI) {
-        global.HudUI.sync(true);
       }
       syncStatusIndicator();
       return;
@@ -305,6 +368,46 @@
   function init() {
     statusEl = document.getElementById("status-indicator");
     menuBtnEl = document.getElementById("footer-menu-btn");
+    controlsBtnEl = document.getElementById("footer-controls-btn");
+    pauseOverlayEl = document.getElementById("pause-overlay");
+    controlsModalEl = document.getElementById("controls-modal");
+
+    if (controlsBtnEl) {
+      controlsBtnEl.addEventListener("click", () => toggleControlsModal());
+    }
+
+    const pauseResumeBtn = document.getElementById("pause-resume-btn");
+    const pauseRestartBtn = document.getElementById("pause-restart-btn");
+    const pauseControlsBtn = document.getElementById("pause-controls-btn");
+    const pauseMenuBtn = document.getElementById("pause-menu-btn");
+    const controlsCloseBtn = document.getElementById("controls-close-btn");
+
+    if (pauseResumeBtn) {
+      pauseResumeBtn.addEventListener("click", () => {
+        controlsOpen = false;
+        global.togglePause();
+        syncStatusIndicator();
+      });
+    }
+    if (pauseRestartBtn) {
+      pauseRestartBtn.addEventListener("click", restartCurrentLevel);
+    }
+    if (pauseControlsBtn) {
+      pauseControlsBtn.addEventListener("click", () => toggleControlsModal(true));
+    }
+    if (pauseMenuBtn) {
+      pauseMenuBtn.addEventListener("click", () => {
+        controlsOpen = false;
+        global.returnToMenu("main");
+        if (global.MenuUI) {
+          global.MenuUI.sync();
+        }
+        syncStatusIndicator();
+      });
+    }
+    if (controlsCloseBtn) {
+      controlsCloseBtn.addEventListener("click", () => toggleControlsModal(false));
+    }
 
     global.GameRenderer.init(global.GAME_CONFIG.canvas.id);
 
@@ -413,14 +516,12 @@
 
     if (menuBtnEl) {
       menuBtnEl.addEventListener("click", () => {
+        controlsOpen = false;
         global.returnToMenu("main");
         if (global.MenuUI) {
           global.MenuUI.sync();
         }
-        if (global.HudUI) {
-        global.HudUI.sync(true);
-      }
-      syncStatusIndicator();
+        syncStatusIndicator();
       });
     }
 

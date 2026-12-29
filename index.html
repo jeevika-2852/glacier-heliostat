@@ -13,7 +13,7 @@
         <span class="brand-dot" aria-hidden="true"></span>
         <h1 class="game-title">Glacier Heliostat</h1>
       </div>
-      <span class="phase-badge">Phase 17 · Sound &amp; VFX</span>
+      <span class="phase-badge">Phase 18 · Controls &amp; Input</span>
     </header>
 
     <div class="canvas-stage" id="canvas-stage">
@@ -118,14 +118,13 @@
             </div>
 
             <div class="guide-block">
-              <h3>Current Controls</h3>
+              <h3>All Controls</h3>
               <ul class="key-list">
                 <li><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> Move explorer left &amp; right</li>
-                <li><kbd>W</kbd><kbd>↑</kbd><kbd>Space</kbd> Jump across platforms &amp; ledges</li>
-                <li><kbd>E</kbd> Interact / Aim nearest heliostat mirror</li>
-                <li><kbd>Mouse</kbd> Drag any mirror (scroll wheel fine-tunes tilt)</li>
-                <li><kbd>[</kbd><kbd>]</kbd> Shift sun ±30 min · <kbd>-</kbd><kbd>=</kbd> Sun speed</li>
-                <li><kbd>P</kbd> Pause · <kbd>T</kbd> Telemetry · <kbd>R</kbd> Reset · <kbd>Esc</kbd> Menu</li>
+                <li><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> Jump across platforms &amp; crevasses</li>
+                <li><kbd>E</kbd> Interact with mirrors, tokens &amp; objects</li>
+                <li><kbd>Drag</kbd> / <kbd>Scroll</kbd> Rotate &amp; fine-tune mirror angles</li>
+                <li><kbd>R</kbd> Restart level · <kbd>Esc</kbd> / <kbd>P</kbd> Pause · <kbd>M</kbd> Mute</li>
               </ul>
             </div>
 
@@ -280,6 +279,67 @@
         </div>
       </section>
 
+      <!-- Frosted-Ice Pause Overlay (Phase 18) -->
+      <aside id="pause-overlay" class="modal-overlay" role="dialog" aria-label="Game paused" hidden>
+        <div class="menu-card menu-card-narrow pause-card">
+          <div class="card-header">
+            <div>
+              <p class="card-kicker">Simulation Halted</p>
+              <h2 class="card-title">Paused</h2>
+            </div>
+          </div>
+          <div class="pause-actions">
+            <button type="button" id="pause-resume-btn" class="ice-btn ice-btn-primary">
+              ▶ Resume (Esc)
+            </button>
+            <button type="button" id="pause-restart-btn" class="ice-btn">
+              ↻ Restart Level (R)
+            </button>
+            <button type="button" id="pause-controls-btn" class="ice-btn">
+              ? Controls Guide (I)
+            </button>
+            <button type="button" id="pause-menu-btn" class="ice-btn ice-btn-subtle">
+              ← Main Menu
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- In-Game Controls & Instructions Panel (Phase 18) -->
+      <aside id="controls-modal" class="modal-overlay" role="dialog" aria-label="Controls and instructions" hidden>
+        <div class="menu-card controls-card">
+          <div class="card-header">
+            <div>
+              <p class="card-kicker">Quick Reference</p>
+              <h2 class="card-title">Controls &amp; Interaction</h2>
+            </div>
+            <button type="button" id="controls-close-btn" class="ice-btn ice-btn-compact">
+              ✕ Close
+            </button>
+          </div>
+          <div class="controls-grid">
+            <div class="guide-block">
+              <h3>Movement &amp; Action</h3>
+              <ul class="key-list">
+                <li><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Move left &amp; right</li>
+                <li><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> Jump over gaps &amp; cornices</li>
+                <li><kbd>E</kbd> Secure token · Aim mirror · Use object</li>
+                <li><kbd>R</kbd> Restart current level</li>
+              </ul>
+            </div>
+            <div class="guide-block">
+              <h3>Mirrors &amp; Environment</h3>
+              <ul class="key-list">
+                <li><kbd>Mouse Drag</kbd> Rotate any heliostat mirror</li>
+                <li><kbd>Scroll</kbd> Fine-tune vertical mirror tilt</li>
+                <li><kbd>Esc</kbd> / <kbd>P</kbd> Pause / Resume game</li>
+                <li><kbd>M</kbd> Mute audio · <kbd>H</kbd> Tips · <kbd>T</kbd> Debug</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </aside>
+
       <!-- Track-Driven Puzzle Completion Banner (Phase 10) -->
       <aside id="puzzle-solved-banner" class="puzzle-solved-banner" role="dialog" aria-live="polite" hidden>
         <p class="card-kicker">Alignment Complete</p>
@@ -301,19 +361,22 @@
 
     <footer class="game-footer">
       <p class="controls-hint">
-        <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Move
+        <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> Move
         <span class="sep" aria-hidden="true">·</span>
-        <kbd>W</kbd>/<kbd>Space</kbd> Jump
+        <kbd>Space</kbd> Jump
         <span class="sep" aria-hidden="true">·</span>
-        <kbd>E</kbd> Aim / Use
+        <kbd>E</kbd> Interact
         <span class="sep" aria-hidden="true">·</span>
-        <kbd>Drag</kbd> Rotate Mirror
+        <kbd>Drag</kbd> Mirror
         <span class="sep" aria-hidden="true">·</span>
-        <kbd>P</kbd> Pause
+        <kbd>R</kbd> Restart
         <span class="sep" aria-hidden="true">·</span>
-        <kbd>T</kbd> Telemetry
+        <kbd>Esc</kbd> Pause
       </p>
       <div class="footer-right">
+        <button type="button" id="footer-controls-btn" class="mini-menu-btn">
+          ? Controls
+        </button>
         <button type="button" id="footer-mute-btn" class="mini-menu-btn" aria-pressed="false">
           🔊 Sound
         </button>

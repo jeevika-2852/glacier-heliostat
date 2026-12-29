@@ -192,7 +192,7 @@
         this.drawTelemetryPanel(ctx, state, colors);
       }
 
-      if (state.isPaused) {
+      if (state.isPaused && !document.getElementById("pause-overlay")) {
         this.drawPausedOverlay(ctx, width, height, colors);
       }
 
