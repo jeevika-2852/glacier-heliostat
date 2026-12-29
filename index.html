@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Glacier Heliostat</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="game-shell" aria-label="Glacier Heliostat game screen">
+    <header class="game-header">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1 class="game-title">Glacier Heliostat</h1>
+      </div>
+      <span class="phase-badge">Phase 1 · Initialization</span>
+    </header>
+
+    <div class="canvas-stage" id="canvas-stage">
+      <canvas
+        id="game-canvas"
+        width="1280"
+        height="720"
+        aria-label="Glacier Heliostat 2D Canvas"
+      >
+        Your browser does not support the HTML5 Canvas element required to play Glacier Heliostat.
+      </canvas>
+    </div>
+
+    <footer class="game-footer">
+      <p class="controls-hint">
+        <kbd>P</kbd> Pause / Resume
+        <span class="sep" aria-hidden="true">·</span>
+        <kbd>D</kbd> Toggle Telemetry
+        <span class="sep" aria-hidden="true">·</span>
+        <kbd>R</kbd> Reset State
+      </p>
+      <p class="status-pill" id="status-indicator" role="status" aria-live="polite">
+        Status: READY
+      </p>
+    </footer>
+  </main>
+
+  <!-- Core scripts loaded in dependency order (works over both http:// and file://) -->
+  <script src="js/config.js" defer></script>
+  <script src="js/state.js" defer></script>
+  <script src="js/renderer.js" defer></script>
+  <script src="js/loop.js" defer></script>
+  <script src="js/main.js" defer></script>
+</body>
+</html>

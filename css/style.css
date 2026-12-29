@@ -1,0 +1,175 @@
+/* Glacier Heliostat - Phase 1: Base Screen & Glacial Theme */
+
+:root {
+  --bg-deep: #06111c;
+  --bg-panel: #0b1c2d;
+  --border-frost: rgba(145, 224, 245, 0.22);
+  --border-highlight: rgba(145, 224, 245, 0.45);
+  --text-primary: #e7f7ff;
+  --text-muted: #8ab4c9;
+  --accent-cyan: #67d8f0;
+  --accent-gold: #ffcf6b;
+  --shadow-stage: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-frost);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% -15%, rgba(103, 216, 240, 0.14), transparent 45%),
+    radial-gradient(circle at 85% 110%, rgba(255, 207, 107, 0.08), transparent 40%),
+    var(--bg-deep);
+  color: var(--text-primary);
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.game-shell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 100dvh;
+  padding: 16px 20px;
+}
+
+.game-header,
+.game-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, 1280px);
+  max-width: calc((100dvh - 110px) * (16 / 9));
+  gap: 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff5d6, var(--accent-gold));
+  box-shadow: 0 0 12px rgba(255, 207, 107, 0.75);
+}
+
+.game-title {
+  font-size: clamp(0.95rem, 1.5vw, 1.15rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.phase-badge {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+  background: rgba(103, 216, 240, 0.1);
+  border: 1px solid rgba(103, 216, 240, 0.28);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.canvas-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 1280px);
+  max-width: calc((100dvh - 110px) * (16 / 9));
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-stage);
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  outline: none;
+}
+
+#game-canvas:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--border-highlight);
+}
+
+.game-footer {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.controls-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.controls-hint kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 1px 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  text-align: center;
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(145, 224, 245, 0.28);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+}
+
+.sep {
+  opacity: 0.45;
+}
+
+.status-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+  background: rgba(11, 28, 45, 0.9);
+  border: 1px solid var(--border-frost);
+  border-radius: 6px;
+  padding: 3px 10px;
+}
+
+.status-pill.is-paused {
+  color: var(--accent-gold);
+  border-color: rgba(255, 207, 107, 0.45);
+}
+
+@media (max-width: 640px) {
+  .game-shell {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .game-header,
+  .game-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
