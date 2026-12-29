@@ -70,6 +70,10 @@
       global.TutorialSystem.update(dt);
     }
 
+    if (global.HudUI) {
+      global.HudUI.update(dt);
+    }
+
     if (global.SnowSystem) {
       global.SnowSystem.update(
         dt,
@@ -139,6 +143,9 @@
       if (global.MenuUI) {
         global.MenuUI.sync();
       }
+      if (global.HudUI) {
+        global.HudUI.sync(true);
+      }
       syncStatusIndicator();
       return;
     }
@@ -193,6 +200,9 @@
       }
       if (global.MenuUI) {
         global.MenuUI.sync();
+      }
+      if (global.HudUI) {
+        global.HudUI.sync(true);
       }
       syncStatusIndicator();
       return;
@@ -322,6 +332,10 @@
       global.TutorialSystem.init();
     }
 
+    if (global.HudUI) {
+      global.HudUI.init();
+    }
+
     const puzzleNextBtn = document.getElementById("puzzle-next-btn");
     const puzzleReplayBtn = document.getElementById("puzzle-replay-btn");
     const puzzleMenuBtn = document.getElementById("puzzle-menu-btn");
@@ -336,13 +350,19 @@
         if (global.MenuUI) {
           global.MenuUI.sync();
         }
-        syncStatusIndicator();
+        if (global.HudUI) {
+        global.HudUI.sync(true);
+      }
+      syncStatusIndicator();
       });
     }
     if (puzzleReplayBtn) {
       puzzleReplayBtn.addEventListener("click", () => {
         global.startLevel(global.GAME_STATE.level);
-        syncStatusIndicator();
+        if (global.HudUI) {
+        global.HudUI.sync(true);
+      }
+      syncStatusIndicator();
       });
     }
     if (puzzleMenuBtn) {
@@ -351,7 +371,10 @@
         if (global.MenuUI) {
           global.MenuUI.sync();
         }
-        syncStatusIndicator();
+        if (global.HudUI) {
+        global.HudUI.sync(true);
+      }
+      syncStatusIndicator();
       });
     }
 
@@ -378,7 +401,10 @@
         if (global.MenuUI) {
           global.MenuUI.sync();
         }
-        syncStatusIndicator();
+        if (global.HudUI) {
+        global.HudUI.sync(true);
+      }
+      syncStatusIndicator();
       });
     }
 

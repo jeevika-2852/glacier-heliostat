@@ -535,7 +535,7 @@
       const x = 18;
       const w = 264;
       const h = 92;
-      const y = screenHeight - h - 18;
+      const y = screenHeight - h - 54;
 
       const azFrac = (mirror.azimuth - cfg.minAzimuth) / (cfg.maxAzimuth - cfg.minAzimuth);
       const elFrac = (mirror.elevation - cfg.minElevation) / (cfg.maxElevation - cfg.minElevation);

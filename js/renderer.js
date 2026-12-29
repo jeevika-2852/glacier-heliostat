@@ -139,20 +139,23 @@
         global.HeliostatSystem.renderOverlays(ctx, state, isPlaying, promptMirrorId);
       }
 
-      // Compact HUD during active play
+      // Render tutorial card (bottom-center clear zone); fall back to canvas HUD only if DOM HUD is unavailable
       if (isPlaying) {
         if (state.dangerFlash > 0) {
           this.drawDangerFlash(ctx, width, height, state.dangerFlash);
         }
-        this.drawLevelHudPill(ctx, width, state, colors);
-        if (global.PuzzleSystem && !state.showDebug) {
-          global.PuzzleSystem.renderHudPanel(ctx, state);
-        }
-        if (global.SunSystem) {
-          global.SunSystem.renderClockHud(ctx, width);
-        }
-        if (global.WindSystem) {
-          global.WindSystem.renderHud(ctx, width, state);
+        const domHudActive = global.HudUI && global.HudUI.isMounted();
+        if (!domHudActive) {
+          this.drawLevelHudPill(ctx, width, state, colors);
+          if (global.PuzzleSystem && !state.showDebug) {
+            global.PuzzleSystem.renderHudPanel(ctx, state);
+          }
+          if (global.SunSystem) {
+            global.SunSystem.renderClockHud(ctx, width);
+          }
+          if (global.WindSystem) {
+            global.WindSystem.renderHud(ctx, width, state);
+          }
         }
         if (global.TutorialSystem) {
           global.TutorialSystem.renderHud(ctx, width, height, state);
@@ -261,7 +264,7 @@
       const pillW = textWidth + 36;
       const pillH = 32;
       const x = (width - pillW) / 2;
-      const y = 58;
+      const y = 74;
 
       ctx.fillStyle = "rgba(7, 25, 42, 0.86)";
       ctx.strokeStyle = "rgba(255, 210, 116, 0.55)";
