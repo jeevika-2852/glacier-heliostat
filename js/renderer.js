@@ -103,6 +103,10 @@
       }
 
       // Crisp mirror alignment angle tags, [E] aim badges & dual-axis gauge card
+      if (global.PuzzleSystem) {
+        global.PuzzleSystem.renderWorldIndicators(ctx, state);
+      }
+
       if (global.HeliostatSystem) {
         const promptMirrorId = global.Player ? global.Player.nearestMirrorId : null;
         global.HeliostatSystem.renderOverlays(ctx, state, isPlaying, promptMirrorId);
@@ -114,6 +118,9 @@
           this.drawDangerFlash(ctx, width, height, state.dangerFlash);
         }
         this.drawLevelHudPill(ctx, width, state, colors);
+        if (global.PuzzleSystem && !state.showDebug) {
+          global.PuzzleSystem.renderHudPanel(ctx, state);
+        }
         if (global.SunSystem) {
           global.SunSystem.renderClockHud(ctx, width);
         }
@@ -175,7 +182,10 @@
       const energized = global.OpticsSystem ? global.OpticsSystem.getEnergizedCount() : 0;
       const litCount = global.OpticsSystem ? global.OpticsSystem.getIlluminatedCount() : 0;
       const totalTargets = state.entities.targets ? state.entities.targets.length : 0;
-      const label = `LVL ${level.id} · ${level.name.toUpperCase()}  |  COL ${energized}/${totalTargets}${litCount ? ` (${litCount} LIT)` : ""}  |  LIVES ${state.lives}  |  SCORE ${state.score}`;
+      const puzzle = state.puzzle;
+      const label = puzzle
+        ? `LVL ${level.id} · ${level.name.toUpperCase()}  |  LOCK ${puzzle.lockedCount}/${puzzle.totalRequired}  |  LIVES ${state.lives}  |  SCORE ${state.score}`
+        : `LVL ${level.id} · ${level.name.toUpperCase()}  |  COL ${energized}/${totalTargets}${litCount ? ` (${litCount} LIT)` : ""}  |  LIVES ${state.lives}  |  SCORE ${state.score}`;
       ctx.save();
       ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       const textWidth = ctx.measureText(label).width;

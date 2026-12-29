@@ -58,6 +58,10 @@
       global.OpticsSystem.update(dt);
     }
 
+    if (global.PuzzleSystem) {
+      global.PuzzleSystem.update(dt);
+    }
+
     if (global.SnowSystem) {
       global.SnowSystem.update(
         dt,
@@ -149,6 +153,9 @@
       }
       if (global.OpticsSystem) {
         global.OpticsSystem.reset();
+      }
+      if (global.PuzzleSystem) {
+        global.PuzzleSystem.reset();
       }
       if (global.Player) {
         global.Player.reset();
@@ -261,6 +268,43 @@
 
     if (global.OpticsSystem) {
       global.OpticsSystem.init();
+    }
+
+    if (global.PuzzleSystem) {
+      global.PuzzleSystem.init();
+    }
+
+    const puzzleNextBtn = document.getElementById("puzzle-next-btn");
+    const puzzleReplayBtn = document.getElementById("puzzle-replay-btn");
+    const puzzleMenuBtn = document.getElementById("puzzle-menu-btn");
+
+    if (puzzleNextBtn) {
+      puzzleNextBtn.addEventListener("click", () => {
+        const nextId =
+          global.GAME_STATE.level < global.GAME_CONFIG.levels.length
+            ? global.GAME_STATE.level + 1
+            : 1;
+        global.startLevel(nextId);
+        if (global.MenuUI) {
+          global.MenuUI.sync();
+        }
+        syncStatusIndicator();
+      });
+    }
+    if (puzzleReplayBtn) {
+      puzzleReplayBtn.addEventListener("click", () => {
+        global.startLevel(global.GAME_STATE.level);
+        syncStatusIndicator();
+      });
+    }
+    if (puzzleMenuBtn) {
+      puzzleMenuBtn.addEventListener("click", () => {
+        global.returnToMenu("levels");
+        if (global.MenuUI) {
+          global.MenuUI.sync();
+        }
+        syncStatusIndicator();
+      });
     }
 
     if (global.Player) {

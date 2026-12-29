@@ -199,6 +199,7 @@
   const OpticsSystem = {
     collectors: [],
     tracks: TRACK_DEFS,
+    trackSpeedOverrides: { west: null, east: null },
     primaryBeams: [], // Direct sun -> mirror rays
     reflectedBeams: [], // Mirror -> mirror / collector / terrain rays
     litMirrorIds: new Set(),
@@ -251,6 +252,11 @@
       return this.collectors.filter((c) => c.energized).length;
     },
 
+    setTrackSpeeds(westSpeed, eastSpeed) {
+      this.trackSpeedOverrides.west = typeof westSpeed === "number" ? westSpeed : null;
+      this.trackSpeedOverrides.east = typeof eastSpeed === "number" ? eastSpeed : null;
+    },
+
     getIlluminatedCount() {
       return this.collectors.filter((c) => c.hitThisFrame).length;
     },
@@ -288,7 +294,14 @@
           continue;
         }
         // Smooth ping-pong rail oscillation across the crevasse bridge
-        const u = 0.5 + 0.46 * Math.sin(elapsedTime * track.speed * Math.PI * 2 + track.phaseOffset);
+        const speedOverride =
+          c.trackKey === "west"
+            ? this.trackSpeedOverrides.west
+            : c.trackKey === "east"
+              ? this.trackSpeedOverrides.east
+              : null;
+        const speed = typeof speedOverride === "number" ? speedOverride : track.speed;
+        const u = 0.5 + 0.46 * Math.sin(elapsedTime * speed * Math.PI * 2 + track.phaseOffset);
         const sample = sampleTrack(track, u);
         c.trackU = u;
         c.x = sample.x;
@@ -497,26 +510,35 @@
         }
 
         if (state.status === global.GAME_STATUS.PLAYING) {
-          if (c.hitThisFrame) {
-            if (!c.energized) {
-              c.charge = Math.min(1, c.charge + cfg.chargeRate * c.hitStrength * dt);
-              if (c.charge >= 1) {
-                c.energized = true;
-                const bonus = c.points || (c.moving ? cfg.movingCollectorPoints : cfg.collectorPoints);
-                state.score += bonus;
-                if (state.score > state.highScore) {
-                  state.highScore = state.score;
-                }
-                if (typeof global.showNotification === "function") {
-                  global.showNotification(
-                    `${c.id} (${c.name}) fully energized! (+${bonus})`,
-                    2.8
-                  );
+          // Puzzle targets are governed by PuzzleSystem continuous-lock hold timers
+          const managedByPuzzle =
+            global.PuzzleSystem &&
+            c.isPuzzleTarget &&
+            global.PuzzleSystem.definition &&
+            global.PuzzleSystem.definition.requiredIds.includes(c.id);
+
+          if (!managedByPuzzle) {
+            if (c.hitThisFrame) {
+              if (!c.energized) {
+                c.charge = Math.min(1, c.charge + cfg.chargeRate * c.hitStrength * dt);
+                if (c.charge >= 1) {
+                  c.energized = true;
+                  const bonus = c.points || (c.moving ? cfg.movingCollectorPoints : cfg.collectorPoints);
+                  state.score += bonus;
+                  if (state.score > state.highScore) {
+                    state.highScore = state.score;
+                  }
+                  if (typeof global.showNotification === "function") {
+                    global.showNotification(
+                      `${c.id} (${c.name}) fully energized! (+${bonus})`,
+                      2.8
+                    );
+                  }
                 }
               }
+            } else if (!c.energized) {
+              c.charge = Math.max(0, c.charge - cfg.decayRate * dt);
             }
-          } else if (!c.energized) {
-            c.charge = Math.max(0, c.charge - cfg.decayRate * dt);
           }
         }
       }
@@ -536,9 +558,15 @@
     },
 
     renderTracks(ctx) {
-      Object.values(this.tracks).forEach((track) => {
+      ["west", "east"].forEach((key) => {
+        const track = this.tracks[key];
+        if (!track) {
+          return;
+        }
         const midX = (track.x1 + track.x2) / 2;
         const midY = (track.y1 + track.y2) / 2 - track.bow;
+        const rider = this.collectors.find((c) => c.trackKey === key);
+        const isLit = Boolean(rider && (rider.hitThisFrame || rider.energized));
 
         ctx.save();
 
@@ -564,9 +592,14 @@
         ctx.quadraticCurveTo(midX, midY, track.x2, track.y2);
         ctx.stroke();
 
-        // Frosted cyan rail guide gleam
-        ctx.strokeStyle = "rgba(164, 232, 250, 0.68)";
-        ctx.lineWidth = 2;
+        // Frosted cyan rail guide gleam (illuminates gold/emerald while shuttle is lit!)
+        ctx.strokeStyle =
+          rider && rider.energized
+            ? "rgba(134, 255, 208, 0.9)"
+            : isLit
+              ? "rgba(255, 224, 132, 0.88)"
+              : "rgba(164, 232, 250, 0.68)";
+        ctx.lineWidth = isLit ? 3 : 2;
         ctx.beginPath();
         ctx.moveTo(track.x1, track.y1 - 1);
         ctx.quadraticCurveTo(midX, midY - 1, track.x2, track.y2 - 1);

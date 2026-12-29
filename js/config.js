@@ -5,8 +5,8 @@
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 9,
-    phaseName: "Moving Collector System",
+    phase: 10,
+    phaseName: "Track-Driven Puzzle Mechanics",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({

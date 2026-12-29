@@ -13,7 +13,7 @@
         <span class="brand-dot" aria-hidden="true"></span>
         <h1 class="game-title">Glacier Heliostat</h1>
       </div>
-      <span class="phase-badge">Phase 9 · Moving Collectors</span>
+      <span class="phase-badge">Phase 10 · Track Puzzles</span>
     </header>
 
     <div class="canvas-stage" id="canvas-stage">
@@ -162,6 +162,24 @@
           </div>
         </div>
       </section>
+
+      <!-- Track-Driven Puzzle Completion Banner (Phase 10) -->
+      <aside id="puzzle-solved-banner" class="puzzle-solved-banner" role="dialog" aria-live="polite" hidden>
+        <p class="card-kicker">Alignment Complete</p>
+        <h2 id="puzzle-solved-title" class="puzzle-solved-title">Puzzle Solved!</h2>
+        <p id="puzzle-solved-meta" class="puzzle-solved-meta">Continuous solar lock achieved.</p>
+        <div class="puzzle-solved-actions">
+          <button type="button" id="puzzle-next-btn" class="ice-btn ice-btn-primary ice-btn-compact">
+            ▶ Next Level
+          </button>
+          <button type="button" id="puzzle-replay-btn" class="ice-btn ice-btn-compact">
+            ↻ Replay
+          </button>
+          <button type="button" id="puzzle-menu-btn" class="ice-btn ice-btn-compact">
+            Levels
+          </button>
+        </div>
+      </aside>
     </div>
 
     <footer class="game-footer">
@@ -198,6 +216,7 @@
   <script src="js/environment.js" defer></script>
   <script src="js/heliostat.js" defer></script>
   <script src="js/optics.js" defer></script>
+  <script src="js/puzzle.js" defer></script>
   <script src="js/player.js" defer></script>
   <script src="js/renderer.js" defer></script>
   <script src="js/menu.js" defer></script>

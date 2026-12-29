@@ -32,6 +32,9 @@
       crevasseFalls: 0,
       energy: 100,
 
+      // Track-driven puzzle progression snapshot
+      puzzle: null,
+
       // Transient world message toast
       notification: {
         text: "",
@@ -188,6 +191,9 @@
     if (global.OpticsSystem && typeof global.OpticsSystem.reset === "function") {
       global.OpticsSystem.reset();
     }
+    if (global.PuzzleSystem && typeof global.PuzzleSystem.loadLevel === "function") {
+      global.PuzzleSystem.loadLevel(state.level);
+    }
     if (global.Player && typeof global.Player.reset === "function") {
       global.Player.reset();
     }
@@ -204,6 +210,9 @@
     state.notification.text = "";
     state.notification.timer = 0;
     state.dangerFlash = 0;
+    if (global.PuzzleSystem && typeof global.PuzzleSystem.hideSolvedBanner === "function") {
+      global.PuzzleSystem.hideSolvedBanner();
+    }
     setGameStatus(GAME_STATUS.MENU);
   }
 
