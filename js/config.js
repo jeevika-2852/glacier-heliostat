@@ -5,8 +5,8 @@
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 10,
-    phaseName: "Track-Driven Puzzle Mechanics",
+    phase: 11,
+    phaseName: "Lightweight Token System",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({
@@ -97,6 +97,23 @@
       snow: Object.freeze({ label: "SNOW", accelMult: 1.0, decelMult: 1.0, maxSpeedMult: 1.0 }),
       ice: Object.freeze({ label: "ICE", accelMult: 0.58, decelMult: 0.24, maxSpeedMult: 1.12 }),
       bridge: Object.freeze({ label: "BRIDGE", accelMult: 0.85, decelMult: 0.65, maxSpeedMult: 1.02 }),
+    }),
+
+    // Lightweight energy token physics & wind hazard sensitivity
+    tokens: Object.freeze({
+      width: 18,
+      height: 22,
+      gravity: 1180,
+      maxFallSpeed: 760,
+      crevasseGravityMultiplier: 1.2,
+      bounce: 0.28,
+      pushStrength: 1.08,
+      windBaseAccel: 42, // subtle alpine breeze nudging lightweight tokens on ice
+      windGustAccel: 96,
+      windCycleSpeed: 0.45,
+      secureRadius: 56,
+      securePoints: 120,
+      lostY: 760,
     }),
 
     // Fragile crevasse bridge collapse & refreeze timings

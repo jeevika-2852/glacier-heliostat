@@ -92,6 +92,11 @@
         global.OpticsSystem.renderBeams(ctx, state);
       }
 
+      // Render lightweight energy tokens across platforms & icy ledges
+      if (global.TokenSystem) {
+        global.TokenSystem.render(ctx, state);
+      }
+
       // Render alpine explorer character
       if (global.Player) {
         global.Player.render(ctx, state);
@@ -144,6 +149,9 @@
         if (global.OpticsSystem) {
           global.OpticsSystem.drawDebugBounds(ctx);
         }
+        if (global.TokenSystem) {
+          global.TokenSystem.drawDebugBounds(ctx);
+        }
         if (global.Player) {
           global.Player.drawDebugBounds(ctx);
         }
@@ -183,9 +191,11 @@
       const litCount = global.OpticsSystem ? global.OpticsSystem.getIlluminatedCount() : 0;
       const totalTargets = state.entities.targets ? state.entities.targets.length : 0;
       const puzzle = state.puzzle;
+      const tok = state.tokensSummary;
+      const tokLabel = tok && tok.total > 0 ? `  |  TOK ${tok.secured}/${tok.total}${tok.lost ? ` (-${tok.lost})` : ""}` : "";
       const label = puzzle
-        ? `LVL ${level.id} · ${level.name.toUpperCase()}  |  LOCK ${puzzle.lockedCount}/${puzzle.totalRequired}  |  LIVES ${state.lives}  |  SCORE ${state.score}`
-        : `LVL ${level.id} · ${level.name.toUpperCase()}  |  COL ${energized}/${totalTargets}${litCount ? ` (${litCount} LIT)` : ""}  |  LIVES ${state.lives}  |  SCORE ${state.score}`;
+        ? `LVL ${level.id} · ${level.name.toUpperCase()}  |  LOCK ${puzzle.lockedCount}/${puzzle.totalRequired}${tokLabel}  |  LIVES ${state.lives}  |  SCORE ${state.score}`
+        : `LVL ${level.id} · ${level.name.toUpperCase()}  |  COL ${energized}/${totalTargets}${litCount ? ` (${litCount} LIT)` : ""}${tokLabel}  |  LIVES ${state.lives}  |  SCORE ${state.score}`;
       ctx.save();
       ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       const textWidth = ctx.measureText(label).width;
@@ -257,11 +267,12 @@
       const x = 20;
       const y = 20;
       const panelW = 312;
-      const panelH = 266;
+      const panelH = 286;
 
       const world = state.entities.world;
       const p = state.entities.player;
       const sun = state.entities.sun;
+      const tok = state.tokensSummary;
       const mirrorCount = state.entities.mirrors ? state.entities.mirrors.length : 0;
       const beamCount = global.OpticsSystem ? global.OpticsSystem.reflectedBeams.length : 0;
       const energized = global.OpticsSystem ? global.OpticsSystem.getEnergizedCount() : 0;
@@ -307,6 +318,9 @@
           ? `SUN     : ${sun.formattedTime}  EL ${Math.round(sun.elevationDeg)}°  RAY ${Math.round(sun.rayAngleDeg)}°`
           : "SUN     : --",
         `OPTICS  : ${beamCount} beams · ${energized}/${state.entities.targets.length} collectors`,
+        tok
+          ? `TOKENS  : ${tok.secured} secured · ${tok.lost} lost · wind ${tok.wind}`
+          : "TOKENS  : --",
         `LIVES   : ${state.lives}   SCORE: ${state.score}`,
         `CANVAS  : ${state.screen.width}x${state.screen.height} @${state.screen.dpr}x`,
       ];

@@ -75,6 +75,10 @@
       global.Player.update(dt, state.input, state.elapsedTime);
     }
 
+    if (global.TokenSystem) {
+      global.TokenSystem.update(dt, state.elapsedTime);
+    }
+
     if (state.notification && state.notification.timer > 0) {
       state.notification.timer = Math.max(0, state.notification.timer - dt);
     }
@@ -156,6 +160,9 @@
       }
       if (global.PuzzleSystem) {
         global.PuzzleSystem.reset();
+      }
+      if (global.TokenSystem) {
+        global.TokenSystem.reset();
       }
       if (global.Player) {
         global.Player.reset();
@@ -272,6 +279,10 @@
 
     if (global.PuzzleSystem) {
       global.PuzzleSystem.init();
+    }
+
+    if (global.TokenSystem) {
+      global.TokenSystem.init();
     }
 
     const puzzleNextBtn = document.getElementById("puzzle-next-btn");

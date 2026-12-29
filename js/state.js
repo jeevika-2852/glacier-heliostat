@@ -82,10 +82,18 @@
         heliostats: [],
         mirrors: [],
         targets: [],
+        tokens: [],
         interactables: [],
         particles: [],
         snowflakes: [],
         world: null,
+      },
+      tokensSummary: {
+        total: 0,
+        secured: 0,
+        lost: 0,
+        alive: 0,
+        wind: 0,
       },
     };
   }
@@ -193,6 +201,9 @@
     }
     if (global.PuzzleSystem && typeof global.PuzzleSystem.loadLevel === "function") {
       global.PuzzleSystem.loadLevel(state.level);
+    }
+    if (global.TokenSystem && typeof global.TokenSystem.reset === "function") {
+      global.TokenSystem.reset();
     }
     if (global.Player && typeof global.Player.reset === "function") {
       global.Player.reset();

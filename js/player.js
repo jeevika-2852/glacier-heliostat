@@ -22,6 +22,7 @@
     interactTimer: 0,
     nearestInteractableId: null,
     nearestMirrorId: null,
+    nearestTokenId: null,
     interactions: 0,
     safeX: 140,
     safeY: 472,
@@ -55,6 +56,7 @@
       this.interactTimer = 0;
       this.nearestInteractableId = null;
       this.nearestMirrorId = null;
+      this.nearestTokenId = null;
       this.interactions = 0;
       this.safeX = cfg.spawnX;
       this.safeY = cfg.spawnY;
@@ -100,7 +102,15 @@
       const cy = this.y + this.h * 0.44;
       this.pulseRings.push({ x: cx, y: cy, r: 8, maxR: 56, alpha: 0.9 });
 
-      // Prefer whichever interactive target is closest (mirror mount vs expedition object)
+      // Prefer whichever interactive target is closest (token vs mirror mount vs expedition object)
+      if (this.nearestTokenId && global.TokenSystem) {
+        if (global.TokenSystem.secureToken(this.nearestTokenId)) {
+          this.interactions += 1;
+          this.syncToState();
+          return true;
+        }
+      }
+
       if (this.nearestMirrorId && global.HeliostatSystem) {
         global.HeliostatSystem.toggleCalibration(this.nearestMirrorId);
         this.syncToState();
@@ -174,6 +184,7 @@
         this.animState = "idle";
         this.nearestInteractableId = null;
         this.nearestMirrorId = null;
+        this.nearestTokenId = null;
         this.updateEffects(dt);
         this.syncToState();
         return;
@@ -352,13 +363,15 @@
         this.stepTimer = 0;
       }
 
-      // Nearest interactable / heliostat mirror detection (only show ONE closest [E] prompt)
+      // Nearest interactable / heliostat mirror / energy token (only show ONE closest [E] prompt)
       const cx = this.x + this.w / 2;
       const cy = this.y + this.h / 2;
       let nearObj = null;
       let nearObjDist = Infinity;
       let nearMirror = null;
       let nearMirrorDist = Infinity;
+      let nearToken = null;
+      let nearTokenDist = Infinity;
 
       if (global.Environment && typeof global.Environment.findNearestInteractable === "function") {
         nearObj = global.Environment.findNearestInteractable(cx, cy, cfg.interactRadius);
@@ -375,13 +388,28 @@
         }
       }
 
-      if (nearMirror && nearMirrorDist <= nearObjDist) {
+      if (global.TokenSystem && typeof global.TokenSystem.findNearestToken === "function") {
+        const tRadius = global.GAME_CONFIG.tokens.secureRadius;
+        nearToken = global.TokenSystem.findNearestToken(cx, cy, tRadius);
+        if (nearToken) {
+          nearTokenDist = Math.hypot(nearToken.x + nearToken.w / 2 - cx, nearToken.y + nearToken.h / 2 - cy);
+        }
+      }
+
+      if (nearToken && nearTokenDist <= nearMirrorDist && nearTokenDist <= nearObjDist) {
+        this.nearestTokenId = nearToken.id;
+        this.nearestMirrorId = null;
+        this.nearestInteractableId = null;
+      } else if (nearMirror && nearMirrorDist <= nearObjDist) {
         this.nearestMirrorId = nearMirror.id;
+        this.nearestTokenId = null;
         this.nearestInteractableId = null;
       } else if (nearObj) {
         this.nearestInteractableId = nearObj.id;
+        this.nearestTokenId = null;
         this.nearestMirrorId = null;
       } else {
+        this.nearestTokenId = null;
         this.nearestMirrorId = null;
         this.nearestInteractableId = null;
       }
