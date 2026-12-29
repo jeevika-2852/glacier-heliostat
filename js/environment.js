@@ -23,15 +23,48 @@
 
     // Solid main icefield deck blocks separated by two deep crevasses
     groundBlocks: Object.freeze([
-      Object.freeze({ id: "west-terrace", x: 0, y: 522, w: 344, h: 198, snowDepth: 16 }),
-      Object.freeze({ id: "central-island", x: 486, y: 508, w: 308, h: 212, snowDepth: 18 }),
-      Object.freeze({ id: "east-ridge", x: 938, y: 522, w: 342, h: 198, snowDepth: 16 }),
+      Object.freeze({
+        id: "west-terrace",
+        kind: "ground",
+        surface: "snow",
+        solidSides: true,
+        x: 0,
+        y: 522,
+        w: 344,
+        h: 198,
+        snowDepth: 16,
+      }),
+      Object.freeze({
+        id: "central-island",
+        kind: "ground",
+        surface: "snow",
+        solidSides: true,
+        x: 486,
+        y: 508,
+        w: 308,
+        h: 212,
+        snowDepth: 18,
+      }),
+      Object.freeze({
+        id: "east-ridge",
+        kind: "ground",
+        surface: "snow",
+        solidSides: true,
+        x: 938,
+        y: 522,
+        w: 342,
+        h: 198,
+        snowDepth: 16,
+      }),
     ]),
 
     // Elevated frozen platforms sculpted from glacial ice & snow caps
     platforms: Object.freeze([
       Object.freeze({
         id: "left-overlook",
+        kind: "platform",
+        surface: "snow",
+        solidSides: false,
         x: 68,
         y: 394,
         w: 236,
@@ -41,6 +74,9 @@
       }),
       Object.freeze({
         id: "center-step",
+        kind: "platform",
+        surface: "snow",
+        solidSides: false,
         x: 556,
         y: 416,
         w: 168,
@@ -50,6 +86,9 @@
       }),
       Object.freeze({
         id: "right-plateau",
+        kind: "platform",
+        surface: "snow",
+        solidSides: false,
         x: 966,
         y: 374,
         w: 244,
@@ -59,33 +98,76 @@
       }),
     ]),
 
+    // Narrow slick icy ledges (low-friction traversal & high-road routes)
+    ledges: Object.freeze([
+      Object.freeze({
+        id: "west-narrow-ledge",
+        kind: "ledge",
+        surface: "ice",
+        solidSides: false,
+        x: 348,
+        y: 448,
+        w: 86,
+        h: 18,
+        icicles: [16, 44, 70],
+      }),
+      Object.freeze({
+        id: "mid-west-step",
+        kind: "ledge",
+        surface: "ice",
+        solidSides: false,
+        x: 458,
+        y: 368,
+        w: 78,
+        h: 16,
+        icicles: [18, 42, 62],
+      }),
+      Object.freeze({
+        id: "east-narrow-ledge",
+        kind: "ledge",
+        surface: "ice",
+        solidSides: false,
+        x: 816,
+        y: 434,
+        w: 84,
+        h: 18,
+        icicles: [16, 42, 68],
+      }),
+    ]),
+
     // Deep glacial crevasses cutting cleanly between ground blocks
     crevasses: Object.freeze([
       Object.freeze({ id: "west-crevasse", x: 344, topY: 522, w: 142, bottomY: 720 }),
       Object.freeze({ id: "east-crevasse", x: 794, topY: 522, w: 144, bottomY: 720 }),
     ]),
 
-    // Ice bridges spanning both crevasses
-    bridges: Object.freeze([
+    // Ice bridge definitions (west = fragile collapsing arch; east = floating gap span)
+    bridgeDefs: Object.freeze([
       Object.freeze({
         id: "west-arch-bridge",
         type: "arch",
-        x1: 332,
+        surface: "bridge",
+        fragile: true,
+        edgePad: 2,
+        x1: 334,
         y1: 522,
-        x2: 498,
+        x2: 496,
         y2: 508,
-        archDrop: 24,
+        archDrop: 22,
         thickness: 20,
       }),
       Object.freeze({
         id: "east-crystal-bridge",
         type: "span",
-        x1: 782,
-        y1: 508,
-        x2: 950,
-        y2: 522,
-        archDrop: 8,
-        thickness: 16,
+        surface: "ice",
+        fragile: false,
+        edgePad: 0,
+        x1: 838,
+        y1: 516,
+        x2: 894,
+        y2: 516,
+        archDrop: 6,
+        thickness: 15,
       }),
     ]),
 
@@ -168,6 +250,8 @@
     mistParticles: [],
     spindriftParticles: [],
     interactables: [],
+    bridges: [],
+    bridgeShards: [],
 
     init() {
       this.mistParticles = [];
@@ -203,8 +287,58 @@
         });
       }
 
+      this.resetBridges();
       this.resetInteractables();
       this.syncToState();
+    },
+
+    resetBridges() {
+      this.bridges = WORLD_DATA.bridgeDefs.map((def) => ({
+        ...def,
+        state: "intact", // "intact" | "cracking" | "broken" | "refreezing"
+        crackTimer: 0,
+        brokenTimer: 0,
+        refreezeTimer: 0,
+        steppedThisFrame: false,
+      }));
+      this.bridgeShards = [];
+      if (global.GAME_STATE.entities.world) {
+        global.GAME_STATE.entities.world.bridges = this.bridges;
+      }
+    },
+
+    stepOnBridge(bridgeId) {
+      const br = this.bridges.find((b) => b.id === bridgeId);
+      if (!br || !br.fragile || br.state === "broken" || br.state === "refreezing") {
+        return;
+      }
+      br.steppedThisFrame = true;
+      if (br.state === "intact") {
+        br.state = "cracking";
+      }
+    },
+
+    spawnBridgeShatter(bridge) {
+      const midX = (bridge.x1 + bridge.x2) / 2;
+      const midY = (bridge.y1 + bridge.y2) / 2 - bridge.archDrop;
+      for (let i = 0; i < 18; i += 1) {
+        const u = Math.random();
+        const inv = 1 - u;
+        const x = inv * inv * bridge.x1 + 2 * inv * u * midX + u * u * bridge.x2;
+        const y = inv * inv * bridge.y1 + 2 * inv * u * midY + u * u * bridge.y2;
+        this.bridgeShards.push({
+          x,
+          y: y + Math.random() * 12,
+          vx: (Math.random() - 0.5) * 95,
+          vy: -40 - Math.random() * 90,
+          w: 7 + Math.random() * 9,
+          h: 5 + Math.random() * 7,
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 7,
+          life: 0,
+          maxLife: 0.9 + Math.random() * 0.55,
+        });
+      }
     },
 
     resetInteractables() {
@@ -220,8 +354,9 @@
       global.GAME_STATE.entities.world = {
         groundBlocks: WORLD_DATA.groundBlocks,
         platforms: WORLD_DATA.platforms,
+        ledges: WORLD_DATA.ledges,
         crevasses: WORLD_DATA.crevasses,
-        bridges: WORLD_DATA.bridges,
+        bridges: this.bridges,
         glaciers: WORLD_DATA.glaciers,
         sunPos: WORLD_DATA.sunPos,
       };
@@ -229,88 +364,48 @@
     },
 
     getBridgeSurfaceY(bridge, x) {
+      if (global.CollisionSystem) {
+        return global.CollisionSystem.getBridgeSurfaceY(bridge, x);
+      }
       const span = bridge.x2 - bridge.x1;
       if (span <= 0) {
         return bridge.y1;
       }
-      const midX = (bridge.x1 + bridge.x2) / 2;
       const midY = (bridge.y1 + bridge.y2) / 2 - bridge.archDrop;
-      // Solve quadratic Bezier x(u) = (1-u)^2*x1 + 2*(1-u)*u*midX + u^2*x2 (midpoint = linear here)
       const u = Math.min(1, Math.max(0, (x - bridge.x1) / span));
       const inv = 1 - u;
       return inv * inv * bridge.y1 + 2 * inv * u * midY + u * u * bridge.y2;
     },
 
     resolveGround(centerX, halfW, prevFootY, nextFootY, vy) {
-      if (vy < 0) {
-        return null;
+      if (global.CollisionSystem) {
+        const tempBody = {
+          x: centerX - halfW,
+          y: prevFootY - 50,
+          w: halfW * 2,
+          h: 50,
+          vy,
+        };
+        return global.CollisionSystem.resolveVertical(
+          tempBody,
+          nextFootY - prevFootY,
+          this.getPlatforms(),
+          this.bridges
+        );
       }
-
-      const candidates = [];
-      const tolerance = 12;
-
-      // Main solid icefield blocks
-      WORLD_DATA.groundBlocks.forEach((b) => {
-        if (centerX + halfW > b.x && centerX - halfW < b.x + b.w) {
-          if (prevFootY <= b.y + tolerance && nextFootY >= b.y) {
-            candidates.push({ id: b.id, kind: "ground", y: b.y });
-          }
-        }
-      });
-
-      // Elevated one-way frozen platforms
-      WORLD_DATA.platforms.forEach((p) => {
-        if (centerX + halfW > p.x && centerX - halfW < p.x + p.w) {
-          if (prevFootY <= p.y + tolerance && nextFootY >= p.y) {
-            candidates.push({ id: p.id, kind: "platform", y: p.y });
-          }
-        }
-      });
-
-      // Curved ice bridges spanning both crevasses
-      WORLD_DATA.bridges.forEach((br) => {
-        if (centerX >= br.x1 - 4 && centerX <= br.x2 + 4) {
-          const surfaceY = this.getBridgeSurfaceY(br, centerX);
-          if (prevFootY <= surfaceY + tolerance + 6 && nextFootY >= surfaceY - 2) {
-            candidates.push({ id: br.id, kind: "bridge", y: surfaceY });
-          }
-        }
-      });
-
-      if (candidates.length === 0) {
-        return null;
-      }
-
-      // Return the highest valid landing surface crossed this frame
-      candidates.sort((a, b) => a.y - b.y);
-      return candidates[0];
+      return null;
     },
 
     findShadowSurfaceY(x, footY) {
-      let best = null;
-      const consider = (y) => {
-        if (y >= footY - 8 && (best === null || y < best)) {
-          best = y;
-        }
-      };
-
-      WORLD_DATA.groundBlocks.forEach((b) => {
-        if (x >= b.x && x <= b.x + b.w) {
-          consider(b.y);
-        }
-      });
-      WORLD_DATA.platforms.forEach((p) => {
-        if (x >= p.x && x <= p.x + p.w) {
-          consider(p.y);
-        }
-      });
-      WORLD_DATA.bridges.forEach((br) => {
-        if (x >= br.x1 && x <= br.x2) {
-          consider(this.getBridgeSurfaceY(br, x));
-        }
-      });
-
-      return best;
+      if (global.CollisionSystem) {
+        return global.CollisionSystem.findShadowSurfaceY(
+          x,
+          footY,
+          this.getPlatforms(),
+          this.bridges
+        );
+      }
+      return null;
     },
 
     findNearestInteractable(x, y, maxRadius) {
@@ -474,7 +569,11 @@
     },
 
     getPlatforms() {
-      return [...WORLD_DATA.groundBlocks, ...WORLD_DATA.platforms];
+      return [...WORLD_DATA.groundBlocks, ...WORLD_DATA.platforms, ...WORLD_DATA.ledges];
+    },
+
+    getLedges() {
+      return WORLD_DATA.ledges;
     },
 
     getCrevasses() {
@@ -482,7 +581,7 @@
     },
 
     getBridges() {
-      return WORLD_DATA.bridges;
+      return this.bridges;
     },
 
     getGlaciers() {
@@ -524,6 +623,56 @@
           s.y = origin.y + Math.random() * 8;
         }
       }
+
+      // Animate fragile bridge crack -> shatter -> refreeze cycle
+      const bCfg = global.GAME_CONFIG.bridges;
+      for (let i = 0; i < this.bridges.length; i += 1) {
+        const br = this.bridges[i];
+        if (!br.fragile) {
+          continue;
+        }
+
+        if (br.state === "cracking") {
+          // Keep cracking once stressed (slightly faster while player stands on it)
+          const rate = br.steppedThisFrame ? 1.0 : 0.45;
+          br.crackTimer += dt * rate;
+          if (br.crackTimer >= bCfg.crackDuration) {
+            br.state = "broken";
+            br.crackTimer = 0;
+            br.brokenTimer = bCfg.brokenDuration;
+            this.spawnBridgeShatter(br);
+            if (typeof global.showNotification === "function") {
+              global.showNotification("Ice bridge collapsed! Jump or wait for it to refreeze.", 2.2);
+            }
+          }
+        } else if (br.state === "broken") {
+          br.brokenTimer -= dt;
+          if (br.brokenTimer <= 0) {
+            br.state = "refreezing";
+            br.refreezeTimer = bCfg.refreezeDuration;
+          }
+        } else if (br.state === "refreezing") {
+          br.refreezeTimer -= dt;
+          if (br.refreezeTimer <= 0) {
+            br.state = "intact";
+            br.refreezeTimer = 0;
+          }
+        }
+        br.steppedThisFrame = false;
+      }
+
+      // Animate falling ice shards from collapsed bridge
+      for (let i = this.bridgeShards.length - 1; i >= 0; i -= 1) {
+        const sh = this.bridgeShards[i];
+        sh.life += dt;
+        sh.vy += 680 * dt;
+        sh.x += sh.vx * dt;
+        sh.y += sh.vy * dt;
+        sh.rot += sh.rotSpeed * dt;
+        if (sh.life >= sh.maxLife) {
+          this.bridgeShards.splice(i, 1);
+        }
+      }
     },
 
     render(ctx, width, height, state) {
@@ -552,10 +701,13 @@
       // 5. Flanking Sculpted Glaciers framing the single-screen world
       this.drawFlankingGlaciers(ctx, colors);
 
-      // 6. Main Icefield Ground Blocks, Elevated Frozen Platforms & Ice Bridges
+      // 6. Main Icefield Ground Blocks, Elevated Platforms, Narrow Ledges & Ice Bridges
       this.drawIceBridges(ctx, t, colors);
       this.drawGroundBlocks(ctx, colors, t);
       this.drawFrozenPlatforms(ctx, colors, t);
+      this.drawNarrowLedges(ctx, t);
+      this.drawBridgeShards(ctx);
+      this.drawCrevasseWarnings(ctx, t);
 
       // 7. Crystalline Ice Spires & Subtle Atmospheric Vignette
       this.drawIceCrystals(ctx, t);
@@ -1158,17 +1310,43 @@
     },
 
     drawIceBridges(ctx, t, colors) {
-      WORLD_DATA.bridges.forEach((b) => {
+      const bCfg = global.GAME_CONFIG.bridges;
+
+      this.bridges.forEach((b) => {
+        if (b.state === "broken") {
+          // Subtle ghost outline showing where the bridge will reform
+          const midX = (b.x1 + b.x2) / 2;
+          const midY = (b.y1 + b.y2) / 2 - b.archDrop;
+          ctx.save();
+          ctx.setLineDash([6, 8]);
+          ctx.strokeStyle = "rgba(123, 226, 245, 0.25)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(b.x1, b.y1);
+          ctx.quadraticCurveTo(midX, midY, b.x2, b.y2);
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        const crackRatio = b.state === "cracking" ? Math.min(1, b.crackTimer / bCfg.crackDuration) : 0;
+        const shakeX = b.state === "cracking" ? Math.sin(t * 58) * (1.5 + crackRatio * 2.5) : 0;
+        const shakeY = b.state === "cracking" ? Math.cos(t * 64) * (1 + crackRatio * 1.8) : 0;
+        const refreezeAlpha =
+          b.state === "refreezing" ? 1 - Math.max(0, b.refreezeTimer / bCfg.refreezeDuration) : 1;
+
         const midX = (b.x1 + b.x2) / 2;
         const midY = (b.y1 + b.y2) / 2 - b.archDrop;
 
         // Translucent sculpted arch span body
         const bridgeGrad = ctx.createLinearGradient(b.x1, midY, b.x2, midY + 46);
-        bridgeGrad.addColorStop(0, "rgba(188, 240, 255, 0.92)");
-        bridgeGrad.addColorStop(0.5, "rgba(92, 190, 226, 0.86)");
-        bridgeGrad.addColorStop(1, "rgba(44, 130, 174, 0.88)");
+        bridgeGrad.addColorStop(0, "rgba(188, 240, 255, 0.94)");
+        bridgeGrad.addColorStop(0.5, b.state === "cracking" ? "rgba(142, 206, 232, 0.88)" : "rgba(92, 190, 226, 0.88)");
+        bridgeGrad.addColorStop(1, "rgba(44, 130, 174, 0.9)");
 
         ctx.save();
+        ctx.translate(shakeX, shakeY);
+        ctx.globalAlpha = 0.25 + 0.75 * refreezeAlpha;
         ctx.fillStyle = bridgeGrad;
         ctx.beginPath();
         ctx.moveTo(b.x1, b.y1);
@@ -1179,15 +1357,15 @@
         ctx.fill();
 
         // Frosty inner glow rib
-        ctx.strokeStyle = "rgba(225, 248, 255, 0.55)";
+        ctx.strokeStyle = "rgba(225, 248, 255, 0.58)";
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(b.x1, b.y1 + 5);
         ctx.quadraticCurveTo(midX, midY + 5, b.x2, b.y2 + 5);
         ctx.stroke();
 
-        // Snow walkway dusting on top surface
-        ctx.strokeStyle = colors.snowBright;
+        // Walkway surface rim (bright icy glaze on slick floating span)
+        ctx.strokeStyle = b.surface === "ice" ? "#d6f6ff" : colors.snowBright;
         ctx.lineWidth = 5;
         ctx.lineCap = "round";
         ctx.beginPath();
@@ -1195,7 +1373,27 @@
         ctx.quadraticCurveTo(midX, midY - 1, b.x2 - 2, b.y2 - 1);
         ctx.stroke();
 
-        // Subtle crystalline underside struts / anchor details
+        // Fracture fissures appear & glow coral/gold as fragile bridge cracks
+        if (b.fragile) {
+          const crackAlpha = b.state === "cracking" ? 0.45 + crackRatio * 0.55 : 0.24;
+          ctx.strokeStyle =
+            b.state === "cracking"
+              ? `rgba(255, 178, 128, ${crackAlpha})`
+              : `rgba(12, 42, 68, ${crackAlpha})`;
+          ctx.lineWidth = b.state === "cracking" ? 2.2 : 1.4;
+          for (let i = 1; i <= 4; i += 1) {
+            const frac = i / 5;
+            const px = (1 - frac) * (1 - frac) * b.x1 + 2 * (1 - frac) * frac * midX + frac * frac * b.x2;
+            const py = (1 - frac) * (1 - frac) * b.y1 + 2 * (1 - frac) * frac * midY + frac * frac * b.y2;
+            ctx.beginPath();
+            ctx.moveTo(px - 4, py);
+            ctx.lineTo(px + 3, py + b.thickness * 0.55);
+            ctx.lineTo(px - 2, py + b.thickness + 3);
+            ctx.stroke();
+          }
+        }
+
+        // Subtle crystalline underside struts / floating anchor details
         if (b.type === "arch") {
           for (let i = 1; i <= 5; i += 1) {
             const frac = i / 6;
@@ -1214,32 +1412,116 @@
             ctx.fill();
           }
         } else {
-          // Abutment crystal pylons on both sides of the right span bridge
-          [
-            { x: b.x1 + 8, y: b.y1 },
-            { x: b.x2 - 8, y: b.y2 },
-          ].forEach((pylon) => {
-            ctx.fillStyle = "#8ce0f8";
-            ctx.beginPath();
-            ctx.moveTo(pylon.x - 8, pylon.y + 4);
-            ctx.lineTo(pylon.x, pylon.y - 26);
-            ctx.lineTo(pylon.x + 8, pylon.y + 4);
-            ctx.closePath();
-            ctx.fill();
-          });
+          // Floating crystal bridge underside keel & rim beacons so open chasm gaps read clearly
+          ctx.fillStyle = "rgba(123, 226, 245, 0.65)";
+          ctx.beginPath();
+          ctx.moveTo(b.x1 + 8, b.y1 + b.thickness);
+          ctx.lineTo(midX, midY + b.thickness + 24);
+          ctx.lineTo(b.x2 - 8, b.y2 + b.thickness);
+          ctx.closePath();
+          ctx.fill();
 
-          // Pulsing crystalline energy sheen along span
-          const pulse = Math.sin(t * 1.8) * 0.5 + 0.5;
-          ctx.strokeStyle = `rgba(255, 238, 178, ${0.18 + pulse * 0.16})`;
+          const pulse = Math.sin(t * 2.2) * 0.5 + 0.5;
+          ctx.strokeStyle = `rgba(255, 238, 178, ${0.28 + pulse * 0.25})`;
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(b.x1 + 10, b.y1 + b.thickness * 0.55);
-          ctx.quadraticCurveTo(midX, midY + b.thickness * 0.65, b.x2 - 10, b.y2 + b.thickness * 0.55);
+          ctx.moveTo(b.x1 + 6, b.y1 + b.thickness * 0.55);
+          ctx.quadraticCurveTo(midX, midY + b.thickness * 0.65, b.x2 - 6, b.y2 + b.thickness * 0.55);
           ctx.stroke();
         }
 
         ctx.restore();
       });
+    },
+
+    drawNarrowLedges(ctx, t) {
+      WORLD_DATA.ledges.forEach((l) => {
+        ctx.save();
+
+        // Crisp translucent crystal-ice body
+        const grad = ctx.createLinearGradient(l.x, l.y, l.x, l.y + l.h + 12);
+        grad.addColorStop(0, "rgba(214, 248, 255, 0.96)");
+        grad.addColorStop(0.32, "rgba(104, 206, 242, 0.9)");
+        grad.addColorStop(1, "rgba(28, 96, 140, 0.88)");
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(l.x, l.y + 3);
+        ctx.lineTo(l.x + l.w, l.y + 3);
+        ctx.lineTo(l.x + l.w - 8, l.y + l.h);
+        ctx.lineTo(l.x + l.w * 0.54, l.y + l.h + 9);
+        ctx.lineTo(l.x + 8, l.y + l.h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Glossy slick-ice top sheen (visually differentiates slippery ledges from snow!)
+        const sheenPos = ((t * 0.28 + l.x * 0.002) % 1) * l.w;
+        const sheen = ctx.createLinearGradient(l.x + sheenPos - 36, l.y, l.x + sheenPos + 36, l.y);
+        sheen.addColorStop(0, "rgba(255, 255, 255, 0.55)");
+        sheen.addColorStop(0.5, "rgba(255, 255, 255, 0.95)");
+        sheen.addColorStop(1, "rgba(255, 255, 255, 0.55)");
+        ctx.strokeStyle = sheen;
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(l.x + 2, l.y + 1);
+        ctx.lineTo(l.x + l.w - 2, l.y + 1);
+        ctx.stroke();
+
+        // Delicate rim outline
+        ctx.strokeStyle = "rgba(218, 248, 255, 0.55)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        this.drawIcicles(ctx, l.x, l.y + l.h, l.icicles);
+        ctx.restore();
+      });
+    },
+
+    drawBridgeShards(ctx) {
+      if (!this.bridgeShards.length) {
+        return;
+      }
+      ctx.save();
+      this.bridgeShards.forEach((sh) => {
+        const alpha = Math.max(0, 1 - sh.life / sh.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(sh.x, sh.y);
+        ctx.rotate(sh.rot);
+        ctx.fillStyle = "#b8ecff";
+        ctx.strokeStyle = "#f2fbff";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-sh.w / 2, -sh.h / 2);
+        ctx.lineTo(sh.w / 2, -sh.h * 0.2);
+        ctx.lineTo(sh.w * 0.25, sh.h / 2);
+        ctx.lineTo(-sh.w * 0.35, sh.h * 0.3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+      ctx.restore();
+    },
+
+    drawCrevasseWarnings(ctx, t) {
+      const pulse = Math.sin(t * 2.8) * 0.5 + 0.5;
+      ctx.save();
+      // Subtle amber-cyan glint marks right beside the east open chasm gaps
+      [
+        { x: 794, y: 508, dir: -1 },
+        { x: 938, y: 522, dir: 1 },
+      ].forEach((edge) => {
+        ctx.fillStyle = `rgba(255, 196, 118, ${0.42 + pulse * 0.34})`;
+        ctx.beginPath();
+        ctx.moveTo(edge.x, edge.y + 4);
+        ctx.lineTo(edge.x + edge.dir * 10, edge.y + 12);
+        ctx.lineTo(edge.x, edge.y + 20);
+        ctx.closePath();
+        ctx.fill();
+      });
+      ctx.restore();
     },
 
     drawIceCrystals(ctx, t) {
@@ -1304,26 +1586,44 @@
       }
 
       ctx.save();
-      ctx.setLineDash([6, 4]);
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
+      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
-      // Ground blocks & frozen platforms (cyan)
-      ctx.strokeStyle = "rgba(103, 232, 249, 0.78)";
-      this.getPlatforms().forEach((p) => {
+      // Solid ground blocks with cliff side walls (solid cyan)
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(103, 232, 249, 0.9)";
+      WORLD_DATA.groundBlocks.forEach((p) => {
         ctx.strokeRect(p.x, p.y, p.w, p.h);
       });
 
-      // Ice bridges (amber)
-      ctx.strokeStyle = "rgba(255, 210, 116, 0.9)";
-      WORLD_DATA.bridges.forEach((b) => {
+      // Elevated platforms & slick narrow ledges (dashed sky)
+      ctx.setLineDash([6, 4]);
+      [...WORLD_DATA.platforms, ...WORLD_DATA.ledges].forEach((p) => {
+        ctx.strokeStyle =
+          p.surface === "ice" ? "rgba(186, 245, 255, 0.95)" : "rgba(103, 232, 249, 0.78)";
+        ctx.strokeRect(p.x, p.y, p.w, p.h);
+        if (p.surface === "ice") {
+          ctx.fillStyle = "rgba(214, 248, 255, 0.9)";
+          ctx.fillText("ICE", p.x + 6, p.y - 5);
+        }
+      });
+
+      // Ice bridges (amber when active, dim coral when broken)
+      this.bridges.forEach((b) => {
+        ctx.strokeStyle =
+          b.state === "broken"
+            ? "rgba(255, 118, 118, 0.55)"
+            : b.state === "cracking"
+              ? "rgba(255, 168, 92, 0.95)"
+              : "rgba(255, 210, 116, 0.92)";
         ctx.beginPath();
         ctx.moveTo(b.x1, b.y1);
         ctx.quadraticCurveTo((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2 - b.archDrop, b.x2, b.y2);
         ctx.stroke();
       });
 
-      // Crevasse hazard zones (coral)
-      ctx.strokeStyle = "rgba(255, 126, 126, 0.78)";
+      // Crevasse hazard zones (coral dashed)
+      ctx.strokeStyle = "rgba(255, 126, 126, 0.85)";
       WORLD_DATA.crevasses.forEach((c) => {
         ctx.strokeRect(c.x, c.topY, c.w, c.bottomY - c.topY);
       });

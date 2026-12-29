@@ -13,6 +13,8 @@
     facing: 1, // 1 = right, -1 = left
     onGround: false,
     groundType: "air",
+    surfaceType: "air",
+    inCrevasse: false,
     coyoteTimer: 0,
     jumpBufferTimer: 0,
     animState: "idle", // "idle" | "walk" | "jump" | "fall" | "interact"
@@ -43,6 +45,8 @@
       this.facing = 1;
       this.onGround = true;
       this.groundType = "west-terrace";
+      this.surfaceType = "snow";
+      this.inCrevasse = false;
       this.coyoteTimer = cfg.coyoteTime;
       this.jumpBufferTimer = 0;
       this.animState = "idle";
@@ -69,6 +73,8 @@
         facing: this.facing,
         onGround: this.onGround,
         groundType: this.groundType,
+        surfaceType: this.surfaceType,
+        inCrevasse: this.inCrevasse,
         animState: this.animState,
         interactions: this.interactions,
       };
@@ -164,13 +170,22 @@
         this.facing = moveDir;
       }
 
-      const accel = this.onGround ? cfg.accelGround : cfg.accelAir;
-      const decel = this.onGround ? cfg.decelGround : cfg.decelAir;
+      const surfCfg =
+        (this.onGround && global.GAME_CONFIG.surfaces[this.surfaceType]) ||
+        global.GAME_CONFIG.surfaces.snow;
+      const accel = (this.onGround ? cfg.accelGround : cfg.accelAir) * surfCfg.accelMult;
+      const decel = (this.onGround ? cfg.decelGround : cfg.decelAir) * surfCfg.decelMult;
+      const maxSpeed = cfg.maxSpeed * surfCfg.maxSpeedMult;
 
       if (moveDir !== 0) {
+        const reversingOnIce =
+          this.onGround && this.surfaceType === "ice" && Math.sign(this.vx) === -moveDir && Math.abs(this.vx) > 90;
+        if (reversingOnIce && Math.random() < 0.35) {
+          this.spawnSnowPuff(this.x + this.w / 2, this.y + this.h, 1);
+        }
         this.vx += moveDir * accel * dt;
-        if (Math.abs(this.vx) > cfg.maxSpeed) {
-          this.vx = Math.sign(this.vx) * cfg.maxSpeed;
+        if (Math.abs(this.vx) > maxSpeed) {
+          this.vx = Math.sign(this.vx) * maxSpeed;
         }
       } else {
         const step = decel * dt;
@@ -201,50 +216,40 @@
         this.vy = cfg.jumpVelocity;
         this.onGround = false;
         this.groundType = "air";
+        this.surfaceType = "air";
         this.coyoteTimer = 0;
         this.jumpBufferTimer = 0;
         this.spawnSnowPuff(this.x + this.w / 2, this.y + this.h, 6);
       }
 
-      // Gravity & vertical velocity clamp
-      this.vy = Math.min(this.vy + cfg.gravity * dt, cfg.maxFallSpeed);
+      // Gravity (intensifies slightly once falling inside a deep crevasse)
+      const grav = this.inCrevasse ? cfg.gravity * cfg.crevasseGravityMultiplier : cfg.gravity;
+      this.vy = Math.min(this.vy + grav * dt, cfg.maxFallSpeed);
 
-      const prevFootY = this.y + this.h;
       const wasOnGround = this.onGround;
+      const wasInCrevasse = this.inCrevasse;
 
-      // Apply horizontal movement with screen bounds clamping
-      this.x += this.vx * dt;
-      if (this.x < 12) {
-        this.x = 12;
-        this.vx = 0;
-      } else if (this.x + this.w > worldW - 12) {
-        this.x = worldW - 12 - this.w;
-        this.vx = 0;
-      }
+      // Accurate separated-axis collision across ground walls, platforms, ledges, bridges & crevasses
+      const collision = global.CollisionSystem
+        ? global.CollisionSystem.moveAndCollide(this, dt, worldW)
+        : { landed: null, crevasse: null };
 
-      // Apply vertical movement & ground detection
-      this.y += this.vy * dt;
-      const nextFootY = this.y + this.h;
-
-      let landed = null;
-      if (global.Environment && typeof global.Environment.resolveGround === "function") {
-        landed = global.Environment.resolveGround(
-          this.x + this.w * 0.5,
-          this.w * 0.45,
-          prevFootY,
-          nextFootY,
-          this.vy
-        );
-      }
+      const landed = collision.landed;
+      const inCrevasse = Boolean(collision.crevasse);
 
       if (landed) {
         const impactVy = this.vy;
-        this.y = landed.y - this.h;
-        this.vy = 0;
         this.onGround = true;
+        this.inCrevasse = false;
         this.groundType = landed.id;
+        this.surfaceType = landed.surface || "snow";
 
-        // Track safe ground respawn spot (avoid saving mid-crevasse edge)
+        // Notify fragile ice bridges when stepped on so they shake & collapse
+        if (landed.isBridge && landed.fragile && global.Environment) {
+          global.Environment.stepOnBridge(landed.id);
+        }
+
+        // Save last solid non-bridge footing for safe crevasse recovery
         if (landed.kind === "ground" || landed.kind === "platform") {
           this.safeX = this.x;
           this.safeY = this.y;
@@ -255,19 +260,50 @@
         }
       } else {
         this.onGround = false;
-        this.groundType = "air";
+        this.groundType = inCrevasse ? collision.crevasse.id : "air";
+        this.surfaceType = "air";
+        this.inCrevasse = inCrevasse;
       }
 
-      // Crevasse fall safety respawn
+      // Warn briefly the moment the explorer drops past a crevasse rim
+      if (this.inCrevasse && !wasInCrevasse) {
+        global.GAME_STATE.dangerFlash = 0.7;
+        if (typeof global.showNotification === "function") {
+          global.showNotification("Falling into crevasse!", 1.5);
+        }
+      }
+
+      // Abyss recovery when falling out the bottom of a crevasse
       if (this.y > cfg.respawnY) {
+        const state = global.GAME_STATE;
+        state.crevasseFalls += 1;
+        state.lives = Math.max(0, state.lives - 1);
+        state.dangerFlash = 0.95;
+
         this.x = this.safeX;
-        this.y = this.safeY - 10;
+        this.y = this.safeY - 12;
         this.vx = 0;
         this.vy = 0;
         this.onGround = false;
-        this.spawnSnowPuff(this.x + this.w / 2, this.y + this.h, 10);
-        if (typeof global.showNotification === "function") {
-          global.showNotification("Recovered from crevasse — steady your footing!", 2.2);
+        this.inCrevasse = false;
+
+        // Restore collapsed bridges so the explorer is never stranded
+        if (global.Environment && typeof global.Environment.resetBridges === "function") {
+          global.Environment.resetBridges();
+        }
+
+        this.spawnSnowPuff(this.x + this.w / 2, this.y + this.h, 12);
+
+        if (state.lives === 0) {
+          state.lives = 3;
+          if (typeof global.showNotification === "function") {
+            global.showNotification("Crevasse rescue! Lives restored at safe ledge.", 2.6);
+          }
+        } else if (typeof global.showNotification === "function") {
+          global.showNotification(
+            `Recovered from crevasse (${state.lives} ${state.lives === 1 ? "life" : "lives"} left)`,
+            2.4
+          );
         }
       }
 

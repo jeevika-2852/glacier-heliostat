@@ -87,6 +87,9 @@
 
       // Compact HUD during active play
       if (isPlaying) {
+        if (state.dangerFlash > 0) {
+          this.drawDangerFlash(ctx, width, height, state.dangerFlash);
+        }
         this.drawLevelHudPill(ctx, width, state, colors);
         if (state.notification && state.notification.timer > 0 && state.notification.text) {
           this.drawNotificationToast(ctx, width, state.notification, colors);
@@ -134,7 +137,7 @@
         global.GAME_CONFIG.levels.find((l) => l.id === state.level) ||
         global.GAME_CONFIG.levels[0];
 
-      const label = `LVL ${level.id} · ${level.name.toUpperCase()}  |  SCORE ${state.score}`;
+      const label = `LVL ${level.id} · ${level.name.toUpperCase()}  |  LIVES ${state.lives}  |  SCORE ${state.score}`;
       ctx.save();
       ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       const textWidth = ctx.measureText(label).width;
@@ -184,15 +187,35 @@
       ctx.restore();
     },
 
+    drawDangerFlash(ctx, width, height, amount) {
+      const alpha = Math.min(0.42, amount * 0.42);
+      const grad = ctx.createRadialGradient(
+        width / 2,
+        height / 2,
+        height * 0.25,
+        width / 2,
+        height / 2,
+        width * 0.62
+      );
+      grad.addColorStop(0, "rgba(255, 86, 86, 0)");
+      grad.addColorStop(1, `rgba(255, 86, 86, ${alpha})`);
+      ctx.save();
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    },
+
     drawTelemetryPanel(ctx, state, colors) {
       const x = 20;
       const y = 20;
-      const panelW = 282;
-      const panelH = 188;
+      const panelW = 294;
+      const panelH = 206;
 
       const world = state.entities.world;
       const p = state.entities.player;
-      const platCount = world ? world.groundBlocks.length + world.platforms.length : 0;
+      const platCount = world
+        ? world.groundBlocks.length + world.platforms.length + (world.ledges ? world.ledges.length : 0)
+        : 0;
       const bridgeCount = world ? world.bridges.length : 0;
       const crevasseCount = world ? world.crevasses.length : 0;
 
@@ -212,7 +235,6 @@
       const lines = [
         `STATE   : ${state.status.toUpperCase()}  LVL ${state.level}`,
         `FPS     : ${state.fps.toFixed(1)}  (dt ${(state.deltaTime * 1000).toFixed(1)} ms)`,
-        `FRAME   : ${state.frameCount}`,
         `WORLD   : ${platCount}P · ${bridgeCount}B · ${crevasseCount}C`,
         p
           ? `PLAYER  : (${Math.round(p.x)}, ${Math.round(p.y)}) ${p.animState.toUpperCase()}`
@@ -221,8 +243,12 @@
           ? `VEL     : (${Math.round(p.vx)}, ${Math.round(p.vy)})`
           : "VEL     : --",
         p
-          ? `GROUND  : ${p.groundType}`
+          ? `GROUND  : ${p.groundType} [${p.surfaceType}]`
           : "GROUND  : --",
+        p
+          ? `CREV    : ${p.inCrevasse ? "FALLING!" : "safe"}  (falls ${state.crevasseFalls})`
+          : "CREV    : --",
+        `LIVES   : ${state.lives}   SCORE: ${state.score}`,
         `CANVAS  : ${state.screen.width}x${state.screen.height} @${state.screen.dpr}x`,
       ];
 

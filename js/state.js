@@ -1,4 +1,4 @@
-/* Glacier Heliostat - Global Game State (Phase 4) */
+/* Glacier Heliostat - Global Game State (Phase 5) */
 
 (function (global) {
   "use strict";
@@ -23,12 +23,13 @@
       menuPanel: "main", // "main" | "levels" | "instructions" | "exit"
       exitConfirmed: false,
 
-      // Core gameplay counters (used by later phases)
+      // Core gameplay counters
       score: 0,
       highScore: 0,
       level: 1,
       selectedLevel: 1,
       lives: 3,
+      crevasseFalls: 0,
       energy: 100,
 
       // Transient world message toast
@@ -36,6 +37,9 @@
         text: "",
         timer: 0,
       },
+
+      // Screen danger vignette pulse (on crevasse fall)
+      dangerFlash: 0,
 
       // Timing & loop telemetry
       elapsedTime: 0,
@@ -159,13 +163,21 @@
     }
     state.runTime = 0;
     state.score = 0;
+    state.lives = 3;
+    state.crevasseFalls = 0;
     state.energy = 100;
+    state.dangerFlash = 0;
     state.exitConfirmed = false;
     state.menuPanel = "main";
     state.notification.text = "";
     state.notification.timer = 0;
-    if (global.Environment && typeof global.Environment.resetInteractables === "function") {
-      global.Environment.resetInteractables();
+    if (global.Environment) {
+      if (typeof global.Environment.resetInteractables === "function") {
+        global.Environment.resetInteractables();
+      }
+      if (typeof global.Environment.resetBridges === "function") {
+        global.Environment.resetBridges();
+      }
     }
     if (global.Player && typeof global.Player.reset === "function") {
       global.Player.reset();
@@ -182,6 +194,7 @@
     state.menuPanel = panel || "main";
     state.notification.text = "";
     state.notification.timer = 0;
+    state.dangerFlash = 0;
     setGameStatus(GAME_STATUS.MENU);
   }
 

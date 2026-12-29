@@ -1,12 +1,12 @@
-/* Glacier Heliostat - Global Configuration (Phase 4) */
+/* Glacier Heliostat - Global Configuration (Phase 5) */
 
 (function (global) {
   "use strict";
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 4,
-    phaseName: "Player Character",
+    phase: 5,
+    phaseName: "Platform & Collision System",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({
@@ -38,10 +38,25 @@
       gravity: 1650,
       jumpVelocity: -750, // ~170px max jump height (reaches every elevated ledge)
       maxFallSpeed: 980,
+      crevasseGravityMultiplier: 1.25,
       coyoteTime: 0.11,
       jumpBufferTime: 0.11,
       interactRadius: 68,
       respawnY: 775,
+    }),
+
+    // Surface traction profiles (Phase 5 icy platform feel)
+    surfaces: Object.freeze({
+      snow: Object.freeze({ label: "SNOW", accelMult: 1.0, decelMult: 1.0, maxSpeedMult: 1.0 }),
+      ice: Object.freeze({ label: "ICE", accelMult: 0.58, decelMult: 0.24, maxSpeedMult: 1.12 }),
+      bridge: Object.freeze({ label: "BRIDGE", accelMult: 0.85, decelMult: 0.65, maxSpeedMult: 1.02 }),
+    }),
+
+    // Fragile crevasse bridge collapse & refreeze timings
+    bridges: Object.freeze({
+      crackDuration: 1.15,
+      brokenDuration: 3.0,
+      refreezeDuration: 0.6,
     }),
 
     // Parallax snowfall atmosphere settings

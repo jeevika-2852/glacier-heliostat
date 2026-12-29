@@ -48,6 +48,10 @@
       state.notification.timer = Math.max(0, state.notification.timer - dt);
     }
 
+    if (state.dangerFlash > 0) {
+      state.dangerFlash = Math.max(0, state.dangerFlash - dt * 1.4);
+    }
+
     if (state.status === global.GAME_STATUS.PLAYING) {
       state.runTime += dt;
     }
@@ -102,6 +106,7 @@
       global.resetGameState();
       global.GAME_STATE.isRunning = wasRunning;
       if (global.Environment) {
+        global.Environment.resetBridges();
         global.Environment.resetInteractables();
         global.Environment.syncToState();
       }
