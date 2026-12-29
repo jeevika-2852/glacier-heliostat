@@ -185,6 +185,9 @@
     if (global.HeliostatSystem && typeof global.HeliostatSystem.reset === "function") {
       global.HeliostatSystem.reset();
     }
+    if (global.OpticsSystem && typeof global.OpticsSystem.reset === "function") {
+      global.OpticsSystem.reset();
+    }
     if (global.Player && typeof global.Player.reset === "function") {
       global.Player.reset();
     }

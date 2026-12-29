@@ -75,9 +75,18 @@
         }
       }
 
-      // Render heliostat mirror mounts behind explorer
+      // Render heliostat mirror mounts & solar collectors behind explorer
       if (global.HeliostatSystem) {
         global.HeliostatSystem.renderMounts(ctx, state, isPlaying);
+      }
+
+      if (global.OpticsSystem) {
+        global.OpticsSystem.renderCollectors(ctx, state);
+      }
+
+      // Render additive golden sunlight reflection beams
+      if (global.OpticsSystem) {
+        global.OpticsSystem.renderBeams(ctx, state);
       }
 
       // Render alpine explorer character
@@ -122,6 +131,9 @@
         if (global.HeliostatSystem) {
           global.HeliostatSystem.drawDebugBounds(ctx);
         }
+        if (global.OpticsSystem) {
+          global.OpticsSystem.drawDebugBounds(ctx);
+        }
         if (global.Player) {
           global.Player.drawDebugBounds(ctx);
         }
@@ -157,7 +169,9 @@
         global.GAME_CONFIG.levels.find((l) => l.id === state.level) ||
         global.GAME_CONFIG.levels[0];
 
-      const label = `LVL ${level.id} · ${level.name.toUpperCase()}  |  LIVES ${state.lives}  |  SCORE ${state.score}`;
+      const energized = global.OpticsSystem ? global.OpticsSystem.getEnergizedCount() : 0;
+      const totalTargets = state.entities.targets ? state.entities.targets.length : 0;
+      const label = `LVL ${level.id} · ${level.name.toUpperCase()}  |  COL ${energized}/${totalTargets}  |  LIVES ${state.lives}  |  SCORE ${state.score}`;
       ctx.save();
       ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       const textWidth = ctx.measureText(label).width;
@@ -229,12 +243,14 @@
       const x = 20;
       const y = 20;
       const panelW = 312;
-      const panelH = 246;
+      const panelH = 266;
 
       const world = state.entities.world;
       const p = state.entities.player;
       const sun = state.entities.sun;
       const mirrorCount = state.entities.mirrors ? state.entities.mirrors.length : 0;
+      const beamCount = global.OpticsSystem ? global.OpticsSystem.reflectedBeams.length : 0;
+      const energized = global.OpticsSystem ? global.OpticsSystem.getEnergizedCount() : 0;
       const platCount = world
         ? world.groundBlocks.length + world.platforms.length + (world.ledges ? world.ledges.length : 0)
         : 0;
@@ -276,6 +292,7 @@
         sun
           ? `SUN     : ${sun.formattedTime}  EL ${Math.round(sun.elevationDeg)}°  RAY ${Math.round(sun.rayAngleDeg)}°`
           : "SUN     : --",
+        `OPTICS  : ${beamCount} beams · ${energized}/${state.entities.targets.length} collectors`,
         `LIVES   : ${state.lives}   SCORE: ${state.score}`,
         `CANVAS  : ${state.screen.width}x${state.screen.height} @${state.screen.dpr}x`,
       ];

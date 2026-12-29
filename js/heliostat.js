@@ -107,15 +107,19 @@
       return this.mirrors.find((m) => m.id === id) || null;
     },
 
-    // Returns exact 2D unit normal derived from vertical tilt & horizontal yaw
+    // Exact mirror blade tilt angle in radians matching the drawn glass front face
+    getBladeTiltRad(mirror) {
+      const sign = mirror.azimuth >= 0 ? 1 : -1;
+      return ((90 - mirror.elevation) * Math.PI) / 180 * sign;
+    },
+
+    // Exact 2D unit outward normal perpendicular to the reflective glass face
     getMirrorNormal(mirror) {
-      const elRad = (mirror.elevation * Math.PI) / 180;
-      const azSign = mirror.azimuth >= 0 ? 1 : -1;
-      const horizFactor = Math.sin((Math.abs(mirror.azimuth) * Math.PI) / 180);
-      const nx = Math.cos(elRad) * (0.45 + 0.55 * horizFactor) * azSign;
-      const ny = -Math.sin(elRad);
-      const len = Math.hypot(nx, ny) || 1;
-      return { x: nx / len, y: ny / len };
+      const theta = this.getBladeTiltRad(mirror);
+      return {
+        x: Math.sin(theta),
+        y: -Math.cos(theta),
+      };
     },
 
     findNearestMirror(x, y, maxRadius) {
@@ -406,8 +410,8 @@
         // 3. Gimbal yoke arms & rotating mirror blade (horizontal foreshortening + vertical tilt)
         const cosAz = Math.max(0.32, Math.cos((m.azimuth * Math.PI) / 180));
         const mirrorVisualLen = cfg.mirrorLength * cosAz;
-        // Mirror surface perpendicular to normal tilt
-        const bladeTilt = (-(90 - m.elevation) * Math.PI) / 180 * (m.azimuth >= 0 ? 1 : -1);
+        // Mirror surface perpendicular to exact outward glass normal
+        const bladeTilt = this.getBladeTiltRad(m);
 
         ctx.save();
         ctx.translate(m.x, m.pivotY);

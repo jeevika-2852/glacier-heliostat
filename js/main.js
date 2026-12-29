@@ -54,6 +54,10 @@
       global.HeliostatSystem.update(dt, state.input);
     }
 
+    if (global.OpticsSystem) {
+      global.OpticsSystem.update(dt);
+    }
+
     if (global.SnowSystem) {
       global.SnowSystem.update(
         dt,
@@ -142,6 +146,9 @@
       }
       if (global.HeliostatSystem) {
         global.HeliostatSystem.reset();
+      }
+      if (global.OpticsSystem) {
+        global.OpticsSystem.reset();
       }
       if (global.Player) {
         global.Player.reset();
@@ -250,6 +257,10 @@
 
     if (global.HeliostatSystem) {
       global.HeliostatSystem.init();
+    }
+
+    if (global.OpticsSystem) {
+      global.OpticsSystem.init();
     }
 
     if (global.Player) {

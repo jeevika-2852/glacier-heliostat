@@ -1,12 +1,12 @@
-/* Glacier Heliostat - Global Configuration (Phase 7) */
+/* Glacier Heliostat - Global Configuration (Phase 8) */
 
 (function (global) {
   "use strict";
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 7,
-    phaseName: "Sun Movement System",
+    phase: 8,
+    phaseName: "Sunlight Reflection Mechanics",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({
@@ -40,6 +40,17 @@
       minSpeed: 0,
       maxSpeed: 8,
       timeStepHours: 0.5, // [ / ] jump ±30 simulated minutes
+    }),
+
+    // 2D sunlight reflection & collector optics configuration
+    optics: Object.freeze({
+      maxBounces: 4,
+      beamAttenuation: 0.88,
+      mirrorHitRadius: 24,
+      collectorHitRadius: 24,
+      chargeRate: 0.52, // per second at full intensity
+      decayRate: 0.14,
+      collectorPoints: 150,
     }),
 
     // Explorer character physics & dimensions
