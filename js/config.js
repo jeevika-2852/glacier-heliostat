@@ -5,8 +5,8 @@
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 12,
-    phaseName: "Wind Gust Mechanics",
+    phase: 13,
+    phaseName: "Shearing Snow Cornices",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({
@@ -97,6 +97,20 @@
       snow: Object.freeze({ label: "SNOW", accelMult: 1.0, decelMult: 1.0, maxSpeedMult: 1.0 }),
       ice: Object.freeze({ label: "ICE", accelMult: 0.58, decelMult: 0.24, maxSpeedMult: 1.12 }),
       bridge: Object.freeze({ label: "BRIDGE", accelMult: 0.85, decelMult: 0.65, maxSpeedMult: 1.02 }),
+    }),
+
+    // Shearing snow cornice hazard configuration (Phase 13)
+    cornices: Object.freeze({
+      retractedDuration: 2.2,
+      warningDuration: 1.05,
+      extendDuration: 0.42,
+      extendedDuration: 1.15,
+      retractDuration: 0.65,
+      maxExtendWidth: 68,
+      height: 22,
+      hitCooldown: 1.15,
+      knockbackX: 250,
+      knockbackY: -260,
     }),
 
     // Periodic alpine wind gust cycle configuration (Phase 12)

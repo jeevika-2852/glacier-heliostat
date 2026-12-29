@@ -83,6 +83,10 @@
       global.TokenSystem.update(dt, state.elapsedTime);
     }
 
+    if (global.CorniceSystem) {
+      global.CorniceSystem.update(dt, state.elapsedTime);
+    }
+
     if (state.notification && state.notification.timer > 0) {
       state.notification.timer = Math.max(0, state.notification.timer - dt);
     }
@@ -170,6 +174,9 @@
       }
       if (global.WindSystem) {
         global.WindSystem.reset();
+      }
+      if (global.CorniceSystem) {
+        global.CorniceSystem.reset();
       }
       if (global.Player) {
         global.Player.reset();
@@ -296,6 +303,10 @@
 
     if (global.WindSystem) {
       global.WindSystem.init();
+    }
+
+    if (global.CorniceSystem) {
+      global.CorniceSystem.init();
     }
 
     const puzzleNextBtn = document.getElementById("puzzle-next-btn");

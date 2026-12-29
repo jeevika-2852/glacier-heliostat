@@ -95,6 +95,7 @@
         mirrors: [],
         targets: [],
         tokens: [],
+        cornices: [],
         interactables: [],
         particles: [],
         snowflakes: [],
@@ -219,6 +220,9 @@
     }
     if (global.WindSystem && typeof global.WindSystem.reset === "function") {
       global.WindSystem.reset();
+    }
+    if (global.CorniceSystem && typeof global.CorniceSystem.reset === "function") {
+      global.CorniceSystem.reset();
     }
     if (global.Player && typeof global.Player.reset === "function") {
       global.Player.reset();

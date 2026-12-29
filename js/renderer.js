@@ -65,6 +65,15 @@
 
       this.clear();
 
+      // Subtle screen shake when a shearing snow cornice slams out or hits the player
+      const shake = global.CorniceSystem ? global.CorniceSystem.screenShake : 0;
+      const shakeX = shake > 0 ? Math.sin(state.elapsedTime * 72) * shake * 4.5 : 0;
+      const shakeY = shake > 0 ? Math.cos(state.elapsedTime * 68) * shake * 3.5 : 0;
+      ctx.save();
+      if (shake > 0) {
+        ctx.translate(shakeX, shakeY);
+      }
+
       // Render detailed single-screen alpine icefield environment
       if (global.Environment) {
         global.Environment.render(ctx, width, height, state);
@@ -90,6 +99,11 @@
       // Render additive golden sunlight reflection beams
       if (global.OpticsSystem) {
         global.OpticsSystem.renderBeams(ctx, state);
+      }
+
+      // Render shearing snow cornices along crevasse rims
+      if (global.CorniceSystem) {
+        global.CorniceSystem.render(ctx, state);
       }
 
       // Render lightweight energy tokens across platforms & icy ledges
@@ -159,6 +173,9 @@
         if (global.TokenSystem) {
           global.TokenSystem.drawDebugBounds(ctx);
         }
+        if (global.CorniceSystem) {
+          global.CorniceSystem.drawDebugBounds(ctx);
+        }
         if (global.Player) {
           global.Player.drawDebugBounds(ctx);
         }
@@ -168,6 +185,8 @@
       if (state.isPaused) {
         this.drawPausedOverlay(ctx, width, height, colors);
       }
+
+      ctx.restore();
     },
 
     drawCalibrationGrid(ctx, width, height, colors) {
