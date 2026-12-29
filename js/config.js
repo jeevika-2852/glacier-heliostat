@@ -5,8 +5,8 @@
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 16,
-    phaseName: "HUD & Game Information",
+    phase: 17,
+    phaseName: "Sound & Visual Effects",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({

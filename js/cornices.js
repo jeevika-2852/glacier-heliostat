@@ -156,6 +156,9 @@
           if (c.timer >= cfg.retractedDuration) {
             c.state = "warning";
             c.timer = 0;
+            if (global.AudioSystem) {
+              global.AudioSystem.playIceCrack(0.8);
+            }
           }
         } else if (c.state === "warning") {
           const u = Math.min(1, c.timer / cfg.warningDuration);
@@ -182,6 +185,9 @@
             c.timer = 0;
             this.screenShake = Math.max(this.screenShake, 0.35);
             this.spawnChunks(c.anchorX + c.dir * c.maxExtend, c.y + cfg.height, c.dir, 6, 0.9);
+            if (global.AudioSystem) {
+              global.AudioSystem.playIceShatter();
+            }
           }
         } else if (c.state === "extended") {
           c.extension = 1;
@@ -217,6 +223,9 @@
             this.screenShake = 0.85;
             state.dangerFlash = 0.85;
             state.lives = Math.max(0, state.lives - 1);
+            if (global.AudioSystem) {
+              global.AudioSystem.playHazardHit();
+            }
 
             player.vx = c.dir * cfg.knockbackX;
             player.vy = cfg.knockbackY;

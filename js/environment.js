@@ -319,6 +319,9 @@
       br.steppedThisFrame = true;
       if (br.state === "intact") {
         br.state = "cracking";
+        if (global.AudioSystem) {
+          global.AudioSystem.playIceCrack(1.0);
+        }
       }
     },
 
@@ -645,6 +648,9 @@
             br.crackTimer = 0;
             br.brokenTimer = bCfg.brokenDuration;
             this.spawnBridgeShatter(br);
+            if (global.AudioSystem) {
+              global.AudioSystem.playIceShatter();
+            }
             if (typeof global.showNotification === "function") {
               global.showNotification("Ice bridge collapsed! Jump or wait for it to refreeze.", 2.2);
             }

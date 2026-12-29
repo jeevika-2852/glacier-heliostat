@@ -188,8 +188,18 @@
 
     setMirrorAngles(mirror, nextAz, nextEl) {
       const cfg = global.GAME_CONFIG.heliostats;
-      mirror.targetAzimuth = clamp(nextAz, cfg.minAzimuth, cfg.maxAzimuth);
-      mirror.targetElevation = clamp(nextEl, cfg.minElevation, cfg.maxElevation);
+      const clampedAz = clamp(nextAz, cfg.minAzimuth, cfg.maxAzimuth);
+      const clampedEl = clamp(nextEl, cfg.minElevation, cfg.maxElevation);
+      if (
+        Math.abs(clampedAz - mirror.targetAzimuth) > 0.25 ||
+        Math.abs(clampedEl - mirror.targetElevation) > 0.25
+      ) {
+        if (global.AudioSystem) {
+          global.AudioSystem.playMirrorTick(clampedEl);
+        }
+      }
+      mirror.targetAzimuth = clampedAz;
+      mirror.targetElevation = clampedEl;
       mirror.adjusted = true;
     },
 

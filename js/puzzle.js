@@ -403,6 +403,9 @@
         if (typeof global.showNotification === "function") {
           global.showNotification(`${newlyLocked.id} LOCK COMPLETE! (+100)`, 2.2);
         }
+        if (global.AudioSystem) {
+          global.AudioSystem.playCollectorLock();
+        }
       } else if (lostLock) {
         this.setFeedback(
           `Continuous beam lost on ${lostLock.id} — track its movement and hold steady!`,
@@ -431,6 +434,9 @@
         );
         if (typeof global.showNotification === "function") {
           global.showNotification(`★ ${def.name} SOLVED! (+${def.rewardPoints})`, 3.6);
+        }
+        if (global.AudioSystem) {
+          global.AudioSystem.playPuzzleSolved();
         }
         this.showSolvedBanner();
       } else if (allLocked && !tokensDone && this.feedbackTone !== "warn") {

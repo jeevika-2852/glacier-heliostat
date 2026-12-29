@@ -265,6 +265,9 @@
         this.coyoteTimer = 0;
         this.jumpBufferTimer = 0;
         this.spawnSnowPuff(this.x + this.w / 2, this.y + this.h, 6);
+        if (global.AudioSystem) {
+          global.AudioSystem.playJump();
+        }
       }
 
       // Subtle sideways push on explorer during strong alpine wind gusts
@@ -309,6 +312,9 @@
 
         if (!wasOnGround && impactVy > 180) {
           this.spawnSnowPuff(this.x + this.w / 2, landed.y, 7);
+          if (global.AudioSystem) {
+            global.AudioSystem.playLand(Math.min(1, impactVy / 650));
+          }
         }
       } else {
         this.onGround = false;
@@ -320,6 +326,9 @@
       // Warn briefly the moment the explorer drops past a crevasse rim
       if (this.inCrevasse && !wasInCrevasse) {
         global.GAME_STATE.dangerFlash = 0.7;
+        if (global.AudioSystem) {
+          global.AudioSystem.playHazardHit();
+        }
         if (typeof global.showNotification === "function") {
           global.showNotification("Falling into crevasse!", 1.5);
         }

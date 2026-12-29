@@ -130,6 +130,9 @@
       }
 
       this.spawnSparks(tok.x + tok.w / 2, tok.y + tok.h / 2, "#8ef7cc", 12);
+      if (global.AudioSystem) {
+        global.AudioSystem.playTokenSecure();
+      }
       if (typeof global.showNotification === "function") {
         global.showNotification(`${tok.id} (${tok.name}) secured & shielded! (+${cfg.securePoints})`, 2.4);
       }

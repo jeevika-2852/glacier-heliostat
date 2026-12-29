@@ -870,6 +870,17 @@
         ctx.lineTo(b.x2, b.y2);
         ctx.stroke();
 
+        // Lightweight traveling photon pulses gliding along reflected beam
+        for (let p = 0; p < 2; p += 1) {
+          const u = (t * 0.72 + p * 0.5 + b.bounce * 0.2) % 1;
+          const px = b.x1 + (b.x2 - b.x1) * u;
+          const py = b.y1 + (b.y2 - b.y1) * u;
+          ctx.fillStyle = `rgba(255, 254, 236, ${0.86 * s})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 2.6 + s * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
         // Impact caustic glint on ground, active collector, or cool spark on rear casing
         if (b.hitType === "ground" || b.hitType === "collector") {
           const r = b.hitType === "collector" ? 28 * s : 16 * s;

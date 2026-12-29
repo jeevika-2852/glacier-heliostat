@@ -74,6 +74,10 @@
       global.HudUI.update(dt);
     }
 
+    if (global.AudioSystem) {
+      global.AudioSystem.update(dt);
+    }
+
     if (global.SnowSystem) {
       global.SnowSystem.update(
         dt,
@@ -113,6 +117,9 @@
   }
 
   function handleKeyDown(event) {
+    if (global.AudioSystem) {
+      global.AudioSystem.unlock();
+    }
     const key = event.key.toLowerCase();
     const state = global.GAME_STATE;
 
@@ -230,6 +237,8 @@
         global.WindSystem.triggerGust();
       } else if (key === "h" && global.TutorialSystem) {
         global.TutorialSystem.toggleVisible();
+      } else if (key === "m" && global.AudioSystem) {
+        global.AudioSystem.toggleMute();
       }
     }
   }
@@ -244,6 +253,9 @@
   }
 
   function handlePointerDown(event) {
+    if (global.AudioSystem) {
+      global.AudioSystem.unlock();
+    }
     if (event.button !== 0) {
       return;
     }
@@ -334,6 +346,10 @@
 
     if (global.HudUI) {
       global.HudUI.init();
+    }
+
+    if (global.AudioSystem) {
+      global.AudioSystem.init();
     }
 
     const puzzleNextBtn = document.getElementById("puzzle-next-btn");
