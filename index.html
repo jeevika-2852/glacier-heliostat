@@ -13,7 +13,7 @@
         <span class="brand-dot" aria-hidden="true"></span>
         <h1 class="game-title">Glacier Heliostat</h1>
       </div>
-      <span class="phase-badge">Phase 18 · Controls &amp; Input</span>
+      <span class="phase-badge">Phase 19 · Victory &amp; Failure</span>
     </header>
 
     <div class="canvas-stage" id="canvas-stage">
@@ -336,6 +336,31 @@
                 <li><kbd>M</kbd> Mute audio · <kbd>H</kbd> Tips · <kbd>T</kbd> Debug</li>
               </ul>
             </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Victory / Failure Outcome Modal (Phase 19) -->
+      <aside id="outcome-overlay" class="modal-overlay" role="dialog" aria-live="assertive" aria-label="Level outcome" hidden>
+        <div id="outcome-card" class="menu-card outcome-card">
+          <div class="card-header">
+            <div>
+              <p id="outcome-kicker" class="card-kicker">Mission Complete</p>
+              <h2 id="outcome-title" class="card-title">Victory!</h2>
+            </div>
+          </div>
+          <p id="outcome-reason" class="outcome-reason"></p>
+          <div id="outcome-stats" class="outcome-stats"></div>
+          <div class="outcome-actions">
+            <button type="button" id="outcome-next-btn" class="ice-btn ice-btn-primary">
+              ▶ Next Level
+            </button>
+            <button type="button" id="outcome-restart-btn" class="ice-btn">
+              ↻ Restart (R)
+            </button>
+            <button type="button" id="outcome-menu-btn" class="ice-btn ice-btn-subtle">
+              Main Menu
+            </button>
           </div>
         </div>
       </aside>

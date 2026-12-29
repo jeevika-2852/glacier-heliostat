@@ -83,6 +83,8 @@
       const inActivePlay =
         state.status === global.GAME_STATUS.PLAYING ||
         state.status === global.GAME_STATUS.PAUSED ||
+        state.status === global.GAME_STATUS.VICTORY ||
+        state.status === global.GAME_STATUS.GAME_OVER ||
         state.status === global.GAME_STATUS.READY;
 
       this.root.hidden = !inActivePlay || state.showDebug;

@@ -356,9 +356,11 @@
         this.spawnSnowPuff(this.x + this.w / 2, this.y + this.h, 12);
 
         if (state.lives === 0) {
-          state.lives = 3;
-          if (typeof global.showNotification === "function") {
-            global.showNotification("Crevasse rescue! Lives restored at safe ledge.", 2.6);
+          if (typeof global.triggerFailure === "function") {
+            global.triggerFailure(
+              "You lost your final life falling into a glacial crevasse.",
+              "Claimed by the Crevasse"
+            );
           }
         } else if (typeof global.showNotification === "function") {
           global.showNotification(

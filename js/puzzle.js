@@ -148,6 +148,7 @@
       // Position sun at a clear, playable starting hour (& speed for High-Pressure Finale)
       if (global.SunSystem) {
         global.SunSystem.hours = this.definition.startHour;
+        global.SunSystem.dayEnded = false;
         global.SunSystem.speed =
           typeof this.definition.sunSpeed === "number"
             ? this.definition.sunSpeed
@@ -418,7 +419,9 @@
       const allLocked = def.requiredIds.every((cid) => this.locks[cid] && this.locks[cid].locked);
       const reqTokens = def.requiredTokens || 0;
       const securedTokens = global.TokenSystem ? global.TokenSystem.getSecuredCount() : 0;
+      const aliveTokens = global.TokenSystem ? global.TokenSystem.getActiveCount() : 0;
       const tokensDone = securedTokens >= reqTokens;
+      const dayEnded = Boolean(global.SunSystem && global.SunSystem.dayEnded);
 
       if (allLocked && tokensDone) {
         this.solved = true;
@@ -432,13 +435,41 @@
           "solved",
           6.0
         );
-        if (typeof global.showNotification === "function") {
-          global.showNotification(`★ ${def.name} SOLVED! (+${def.rewardPoints})`, 3.6);
+        if (typeof global.triggerVictory === "function") {
+          global.triggerVictory(
+            dayEnded
+              ? `Solar day completed at 06:00 PM with all collectors illuminated and tokens safe!`
+              : `Continuous locks sustained on ${def.requiredIds.join(", ")}${reqTokens ? ` with ${securedTokens} critical tokens shielded` : ""}! (+${def.rewardPoints})`
+          );
+        } else {
+          if (typeof global.showNotification === "function") {
+            global.showNotification(`★ ${def.name} SOLVED! (+${def.rewardPoints})`, 3.6);
+          }
+          if (global.AudioSystem) {
+            global.AudioSystem.playPuzzleSolved();
+          }
+          this.showSolvedBanner();
         }
-        if (global.AudioSystem) {
-          global.AudioSystem.playPuzzleSolved();
+      } else if (dayEnded) {
+        // 6:00 PM sunset arrived before objectives were fulfilled
+        if (typeof global.triggerFailure === "function") {
+          const missing = def.requiredIds.filter((cid) => !(this.locks[cid] && this.locks[cid].locked));
+          const tokenNote =
+            reqTokens > 0 && securedTokens < reqTokens
+              ? ` and ${reqTokens - securedTokens} more token(s) needed shielding`
+              : "";
+          global.triggerFailure(
+            `Sunset reached (06:00 PM). Unaligned: ${missing.length ? missing.join(", ") : "none"}${tokenNote}.`,
+            "Sunset Reached"
+          );
         }
-        this.showSolvedBanner();
+      } else if (reqTokens > 0 && aliveTokens < reqTokens) {
+        if (typeof global.triggerFailure === "function") {
+          global.triggerFailure(
+            `Only ${aliveTokens} energy token(s) remain; ${reqTokens} are required to complete this level.`,
+            "Critical Tokens Lost"
+          );
+        }
       } else if (allLocked && !tokensDone && this.feedbackTone !== "warn") {
         this.setFeedback(
           `All beams locked! Secure ${reqTokens - securedTokens} more token(s) with E.`,

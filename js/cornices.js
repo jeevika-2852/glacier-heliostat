@@ -234,9 +234,11 @@
             player.spawnSnowPuff(player.x + player.w / 2, player.y + player.h / 2, 10);
 
             if (state.lives === 0) {
-              state.lives = 3;
-              if (typeof global.showNotification === "function") {
-                global.showNotification("Struck by snow cornice! Rescue restored lives.", 2.6);
+              if (typeof global.triggerFailure === "function") {
+                global.triggerFailure(
+                  "Overwhelmed by a shearing snow cornice hazard.",
+                  "Cornice Impact"
+                );
               }
             } else if (typeof global.showNotification === "function") {
               global.showNotification(

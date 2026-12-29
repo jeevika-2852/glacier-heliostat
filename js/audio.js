@@ -344,6 +344,28 @@
         osc.stop(t0 + 0.68);
       });
     },
+
+    playGameOver() {
+      if (!this.unlocked || this.muted || !this.ctx) {
+        return;
+      }
+      const now = this.ctx.currentTime;
+      [311.13, 277.18, 220.0].forEach((freq, i) => {
+        const t0 = now + i * 0.14;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(freq, t0);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.92, t0 + 0.34);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.1, t0 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.36);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(t0);
+        osc.stop(t0 + 0.38);
+      });
+    },
   };
 
   global.AudioSystem = AudioSystem;

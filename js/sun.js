@@ -55,6 +55,7 @@
     hours: 6,
     progress: 0,
     dayCount: 1,
+    dayEnded: false,
     speed: 1,
     x: 112,
     y: 368,
@@ -76,6 +77,7 @@
       const cfg = global.GAME_CONFIG.sun;
       this.hours = cfg.startHour;
       this.dayCount = 1;
+      this.dayEnded = false;
       this.speed = cfg.defaultSpeed;
       this.recompute();
       this.syncToState();
@@ -115,11 +117,16 @@
       const span = cfg.endHour - cfg.startHour;
 
       if (this.speed > 0 && cfg.dayDurationSeconds > 0) {
+        const isPlaying = global.GAME_STATE.status === global.GAME_STATUS.PLAYING;
         const hoursPerSec = span / cfg.dayDurationSeconds;
         this.hours += hoursPerSec * dt * this.speed;
 
         if (this.hours >= cfg.endHour) {
-          if (cfg.loopDay) {
+          if (isPlaying) {
+            // Stop cleanly at 6:00 PM sunset so PuzzleSystem can evaluate 12-hour day victory/failure
+            this.hours = cfg.endHour;
+            this.dayEnded = true;
+          } else if (cfg.loopDay) {
             this.hours = cfg.startHour + (this.hours - cfg.endHour);
             this.dayCount += 1;
           } else {
@@ -247,6 +254,7 @@
         formattedTime: this.formattedTime,
         period: this.period,
         dayCount: this.dayCount,
+        dayEnded: this.dayEnded,
         progress: Math.round(this.progress * 1000) / 1000,
         speed: this.speed,
         x: Math.round(this.x * 10) / 10,

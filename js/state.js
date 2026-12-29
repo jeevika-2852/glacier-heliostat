@@ -9,6 +9,7 @@
     READY: "ready",
     PLAYING: "playing",
     PAUSED: "paused",
+    VICTORY: "victory",
     GAME_OVER: "gameover",
   });
 
@@ -58,6 +59,9 @@
 
       // Screen danger vignette pulse (on crevasse fall)
       dangerFlash: 0,
+
+      // End-of-level outcome snapshot (Phase 19)
+      outcome: null,
 
       // Timing & loop telemetry
       elapsedTime: 0,
@@ -178,6 +182,81 @@
     state.level = levelId;
   }
 
+  function triggerVictory(reason) {
+    const state = global.GAME_STATE;
+    if (!state || state.status === GAME_STATUS.VICTORY || state.status === GAME_STATUS.GAME_OVER) {
+      return;
+    }
+    const level =
+      global.GAME_CONFIG.levels.find((l) => l.id === state.level) ||
+      global.GAME_CONFIG.levels[0];
+    const ps = global.PuzzleSystem;
+    const ts = global.TokenSystem;
+    const sun = state.entities.sun;
+
+    state.outcome = {
+      kind: "victory",
+      title: `${level.name} Complete!`,
+      reason: reason || "All moving collectors illuminated and critical tokens protected.",
+      stats: {
+        level: level.id,
+        score: state.score,
+        highScore: state.highScore,
+        timeText: sun ? sun.formattedTime : "06:00 PM",
+        runSeconds: state.runTime,
+        lives: state.lives,
+        collectors: ps ? `${ps.definition.requiredIds.filter((id) => ps.locks[id] && ps.locks[id].locked).length}/${ps.definition.requiredIds.length}` : "--",
+        tokens: ts ? `${ts.getSecuredCount()}/${ts.tokens.length} safe (${ts.getLostCount()} lost)` : "--",
+      },
+    };
+    state.isPaused = false;
+    setGameStatus(GAME_STATUS.VICTORY);
+    if (global.AudioSystem && typeof global.AudioSystem.playPuzzleSolved === "function") {
+      global.AudioSystem.playPuzzleSolved();
+    }
+    if (typeof global.showOutcomeOverlay === "function") {
+      global.showOutcomeOverlay();
+    }
+  }
+
+  function triggerFailure(reason, title) {
+    const state = global.GAME_STATE;
+    if (!state || state.status === GAME_STATUS.VICTORY || state.status === GAME_STATUS.GAME_OVER) {
+      return;
+    }
+    const level =
+      global.GAME_CONFIG.levels.find((l) => l.id === state.level) ||
+      global.GAME_CONFIG.levels[0];
+    const ps = global.PuzzleSystem;
+    const ts = global.TokenSystem;
+    const sun = state.entities.sun;
+
+    state.dangerFlash = 1.0;
+    state.outcome = {
+      kind: "failure",
+      title: title || `${level.name} Failed`,
+      reason: reason || "The expedition could not sustain the heliostat array.",
+      stats: {
+        level: level.id,
+        score: state.score,
+        highScore: state.highScore,
+        timeText: sun ? sun.formattedTime : "--",
+        runSeconds: state.runTime,
+        lives: state.lives,
+        collectors: ps ? `${ps.definition.requiredIds.filter((id) => ps.locks[id] && ps.locks[id].locked).length}/${ps.definition.requiredIds.length}` : "--",
+        tokens: ts ? `${ts.getSecuredCount()}/${ts.tokens.length} safe (${ts.getLostCount()} lost)` : "--",
+      },
+    };
+    state.isPaused = false;
+    setGameStatus(GAME_STATUS.GAME_OVER);
+    if (global.AudioSystem && typeof global.AudioSystem.playGameOver === "function") {
+      global.AudioSystem.playGameOver();
+    }
+    if (typeof global.showOutcomeOverlay === "function") {
+      global.showOutcomeOverlay();
+    }
+  }
+
   function startLevel(levelId) {
     const state = global.GAME_STATE;
     if (!state) {
@@ -194,10 +273,13 @@
     state.crevasseFalls = 0;
     state.energy = 100;
     state.dangerFlash = 0;
+    state.outcome = null;
     state.exitConfirmed = false;
     state.menuPanel = "main";
     state.notification.text = "";
     state.notification.timer = 0;
+    state.input.keys = {};
+    state.input.pointer.isDown = false;
     if (global.Environment) {
       if (typeof global.Environment.resetInteractables === "function") {
         global.Environment.resetInteractables();
@@ -233,6 +315,9 @@
     if (global.Player && typeof global.Player.reset === "function") {
       global.Player.reset();
     }
+    if (typeof global.hideOutcomeOverlay === "function") {
+      global.hideOutcomeOverlay();
+    }
     setGameStatus(GAME_STATUS.PLAYING);
   }
 
@@ -246,8 +331,12 @@
     state.notification.text = "";
     state.notification.timer = 0;
     state.dangerFlash = 0;
+    state.outcome = null;
     if (global.PuzzleSystem && typeof global.PuzzleSystem.hideSolvedBanner === "function") {
       global.PuzzleSystem.hideSolvedBanner();
+    }
+    if (typeof global.hideOutcomeOverlay === "function") {
+      global.hideOutcomeOverlay();
     }
     setGameStatus(GAME_STATUS.MENU);
   }
@@ -259,6 +348,8 @@
   global.setGameStatus = setGameStatus;
   global.togglePause = togglePause;
   global.selectLevel = selectLevel;
+  global.triggerVictory = triggerVictory;
+  global.triggerFailure = triggerFailure;
   global.startLevel = startLevel;
   global.returnToMenu = returnToMenu;
 })(window);

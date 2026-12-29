@@ -9,8 +9,69 @@
   let controlsBtnEl = null;
   let pauseOverlayEl = null;
   let controlsModalEl = null;
+  let outcomeOverlayEl = null;
   let gameLoop = null;
   let controlsOpen = false;
+
+  function showOutcomeOverlay() {
+    const state = global.GAME_STATE;
+    const outcome = state.outcome;
+    if (!outcomeOverlayEl || !outcome) {
+      return;
+    }
+
+    const card = document.getElementById("outcome-card");
+    const kicker = document.getElementById("outcome-kicker");
+    const title = document.getElementById("outcome-title");
+    const reason = document.getElementById("outcome-reason");
+    const statsEl = document.getElementById("outcome-stats");
+    const nextBtn = document.getElementById("outcome-next-btn");
+
+    const isWin = outcome.kind === "victory";
+    if (card) {
+      card.classList.toggle("is-victory", isWin);
+      card.classList.toggle("is-failure", !isWin);
+    }
+    if (kicker) kicker.textContent = isWin ? "Solar Array Sustained" : "Expedition Failed";
+    if (title) title.textContent = outcome.title;
+    if (reason) reason.textContent = outcome.reason;
+    if (nextBtn) {
+      nextBtn.hidden = !isWin;
+      if (isWin) {
+        const hasNext = state.level < global.GAME_CONFIG.levels.length;
+        nextBtn.textContent = hasNext ? "▶ Next Level" : "★ Play Again";
+      }
+    }
+    if (statsEl && outcome.stats) {
+      const s = outcome.stats;
+      const rows = [
+        ["Score / Best", `${s.score} / ${s.highScore}`],
+        ["Solar Time", `${s.timeText} (${s.runSeconds.toFixed(1)}s)`],
+        ["Collectors", s.collectors],
+        ["Tokens", s.tokens],
+        ["Lives Left", `${s.lives} / 3`],
+        ["Level", `0${s.level}`],
+      ];
+      statsEl.innerHTML = rows
+        .map(
+          ([k, v]) =>
+            `<div class="outcome-stat"><span class="outcome-stat-label">${k}</span><span class="outcome-stat-val">${v}</span></div>`
+        )
+        .join("");
+    }
+
+    outcomeOverlayEl.hidden = false;
+    syncStatusIndicator();
+  }
+
+  function hideOutcomeOverlay() {
+    if (outcomeOverlayEl) {
+      outcomeOverlayEl.hidden = true;
+    }
+  }
+
+  global.showOutcomeOverlay = showOutcomeOverlay;
+  global.hideOutcomeOverlay = hideOutcomeOverlay;
 
   function syncStatusIndicator() {
     const state = global.GAME_STATE;
@@ -188,7 +249,13 @@
         }
         return;
       }
-      // 4. During gameplay, ESC toggles Pause!
+      // 4. During gameplay or pause, ESC toggles Pause! (Ignore on victory/gameover screens)
+      if (
+        state.status === global.GAME_STATUS.VICTORY ||
+        state.status === global.GAME_STATUS.GAME_OVER
+      ) {
+        return;
+      }
       global.togglePause();
       if (global.MenuUI) {
         global.MenuUI.sync();
@@ -225,10 +292,12 @@
     }
 
     if (key === "r") {
-      // During gameplay or pause, R cleanly restarts the current level
+      // During gameplay, pause, victory, or gameover, R instantly restarts the current level
       if (
         state.status === global.GAME_STATUS.PLAYING ||
-        state.status === global.GAME_STATUS.PAUSED
+        state.status === global.GAME_STATUS.PAUSED ||
+        state.status === global.GAME_STATUS.VICTORY ||
+        state.status === global.GAME_STATUS.GAME_OVER
       ) {
         restartCurrentLevel();
         return;
@@ -371,6 +440,42 @@
     controlsBtnEl = document.getElementById("footer-controls-btn");
     pauseOverlayEl = document.getElementById("pause-overlay");
     controlsModalEl = document.getElementById("controls-modal");
+    outcomeOverlayEl = document.getElementById("outcome-overlay");
+
+    const outcomeNextBtn = document.getElementById("outcome-next-btn");
+    const outcomeRestartBtn = document.getElementById("outcome-restart-btn");
+    const outcomeMenuBtn = document.getElementById("outcome-menu-btn");
+
+    if (outcomeNextBtn) {
+      outcomeNextBtn.addEventListener("click", () => {
+        const nextId =
+          global.GAME_STATE.level < global.GAME_CONFIG.levels.length
+            ? global.GAME_STATE.level + 1
+            : 1;
+        controlsOpen = false;
+        global.startLevel(nextId);
+        if (gameLoop) {
+          gameLoop.resetClock();
+        }
+        if (global.MenuUI) {
+          global.MenuUI.sync();
+        }
+        syncStatusIndicator();
+      });
+    }
+    if (outcomeRestartBtn) {
+      outcomeRestartBtn.addEventListener("click", restartCurrentLevel);
+    }
+    if (outcomeMenuBtn) {
+      outcomeMenuBtn.addEventListener("click", () => {
+        controlsOpen = false;
+        global.returnToMenu("main");
+        if (global.MenuUI) {
+          global.MenuUI.sync();
+        }
+        syncStatusIndicator();
+      });
+    }
 
     if (controlsBtnEl) {
       controlsBtnEl.addEventListener("click", () => toggleControlsModal());

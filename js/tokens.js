@@ -350,6 +350,25 @@
           if (typeof global.showNotification === "function") {
             global.showNotification(`Hazard! Energy token ${tok.id} fell into the crevasse!`, 2.6);
           }
+
+          // Check critical token failure condition immediately
+          const aliveCount = this.getActiveCount();
+          const ps = global.PuzzleSystem;
+          const reqTokens = ps && ps.definition ? ps.definition.requiredTokens || 0 : 0;
+          const maxLost = ps && ps.definition && typeof ps.definition.maxLostTokens === "number"
+            ? ps.definition.maxLostTokens
+            : null;
+          if (
+            (reqTokens > 0 && aliveCount < reqTokens) ||
+            (maxLost !== null && this.getLostCount() > maxLost)
+          ) {
+            if (typeof global.triggerFailure === "function") {
+              global.triggerFailure(
+                `Too many critical energy tokens were lost (${aliveCount} remaining, ${reqTokens || this.tokens.length - maxLost} required).`,
+                "Critical Tokens Lost"
+              );
+            }
+          }
         }
       }
 
