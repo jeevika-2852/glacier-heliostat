@@ -13,9 +13,23 @@
         throw new Error(`Canvas element "#${canvasId}" was not found.`);
       }
 
-      const ctx = canvas.getContext("2d");
+      // Opaque 2D context skips browser alpha-compositing behind the full-bleed sky
+      const ctx = canvas.getContext("2d", { alpha: false });
       if (!ctx) {
         throw new Error("Could not acquire a 2D rendering context.");
+      }
+
+      // Graceful roundRect fallback for older browsers
+      if (typeof ctx.roundRect !== "function") {
+        ctx.roundRect = function (x, y, w, h, r) {
+          const rad = Math.min(Array.isArray(r) ? r[0] : r || 0, Math.abs(w) / 2, Math.abs(h) / 2);
+          this.moveTo(x + rad, y);
+          this.arcTo(x + w, y, x + w, y + h, rad);
+          this.arcTo(x + w, y + h, x, y + h, rad);
+          this.arcTo(x, y + h, x, y, rad);
+          this.arcTo(x, y, x + w, y, rad);
+          this.closePath();
+        };
       }
 
       this.canvas = canvas;

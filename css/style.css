@@ -424,6 +424,11 @@ body {
   box-shadow: 0 0 0 1px rgba(255, 210, 116, 0.35), 0 8px 22px rgba(0, 0, 0, 0.32);
 }
 
+.level-card.is-completed .level-num::after {
+  content: " ✓";
+  color: #7bf5c7;
+}
+
 .level-card:focus-visible {
   outline: 2px solid var(--accent-cyan);
   outline-offset: 2px;

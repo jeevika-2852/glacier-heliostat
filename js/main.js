@@ -431,6 +431,10 @@
       gameLoop.resetClock();
     } else if (document.hidden) {
       global.GAME_STATE.input.keys = {};
+      if (global.GAME_STATE.status === global.GAME_STATUS.PLAYING) {
+        global.togglePause();
+        syncStatusIndicator();
+      }
     }
   }
 

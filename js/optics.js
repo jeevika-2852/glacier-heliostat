@@ -429,6 +429,10 @@
     },
 
     spawnGlowMote(collector) {
+      // Bound mote particle pool for silky 60fps performance
+      if (this.glowMotes.length >= 60) {
+        this.glowMotes.shift();
+      }
       this.glowMotes.push({
         x: collector.x + (Math.random() - 0.5) * collector.halfW * 1.6,
         y: collector.lensY - 2,

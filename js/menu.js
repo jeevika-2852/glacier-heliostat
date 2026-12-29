@@ -152,16 +152,24 @@
         return;
       }
       const selectedId = global.GAME_STATE.selectedLevel;
+      const completed = Array.isArray(global.GAME_STATE.completedLevels)
+        ? global.GAME_STATE.completedLevels
+        : [];
       this.levelGrid.querySelectorAll(".level-card").forEach((card) => {
-        const isSelected = Number(card.dataset.levelId) === selectedId;
+        const lvlId = Number(card.dataset.levelId);
+        const isSelected = lvlId === selectedId;
+        const isDone = completed.includes(lvlId);
         card.classList.toggle("is-selected", isSelected);
+        card.classList.toggle("is-completed", isDone);
         card.setAttribute("aria-pressed", String(isSelected));
       });
 
       if (this.selectedLabel) {
         const level = global.GAME_CONFIG.levels.find((l) => l.id === selectedId);
+        const best = global.GAME_STATE.highScore || 0;
+        const bestSuffix = best > 0 ? `  ·  Best: ${best}` : "";
         this.selectedLabel.textContent = level
-          ? `Selected: Level ${level.id} — ${level.name}`
+          ? `Selected: Level ${level.id} — ${level.name}${bestSuffix}`
           : "";
       }
     },

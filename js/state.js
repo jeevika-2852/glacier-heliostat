@@ -13,8 +13,47 @@
     GAME_OVER: "gameover",
   });
 
+  const STORAGE_KEY = "glacier_heliostat_progress_v1";
+
+  function loadProgress() {
+    try {
+      if (!global.localStorage) {
+        return { highScore: 0, completedLevels: [] };
+      }
+      const raw = global.localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        return { highScore: 0, completedLevels: [] };
+      }
+      const parsed = JSON.parse(raw);
+      return {
+        highScore: Number.isFinite(parsed.highScore) ? parsed.highScore : 0,
+        completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+      };
+    } catch (_err) {
+      return { highScore: 0, completedLevels: [] };
+    }
+  }
+
+  function saveProgress(state) {
+    try {
+      if (!global.localStorage || !state) {
+        return;
+      }
+      global.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          highScore: state.highScore || 0,
+          completedLevels: state.completedLevels || [],
+        })
+      );
+    } catch (_err) {
+      // Ignore storage quota or restricted file:// privacy modes cleanly.
+    }
+  }
+
   function createInitialState() {
     const config = global.GAME_CONFIG;
+    const saved = loadProgress();
 
     return {
       // Lifecycle & milestone metadata
@@ -26,7 +65,8 @@
 
       // Core gameplay counters
       score: 0,
-      highScore: 0,
+      highScore: saved.highScore,
+      completedLevels: saved.completedLevels.slice(),
       level: 1,
       selectedLevel: 1,
       lives: 3,
@@ -121,13 +161,15 @@
   function resetGameState() {
     const state = global.GAME_STATE;
     const preservedHighScore = state ? state.highScore : 0;
+    const preservedCompleted = state && Array.isArray(state.completedLevels) ? state.completedLevels.slice() : [];
     const preservedScreen = state ? { ...state.screen } : null;
     const preservedDebug = state ? state.showDebug : global.GAME_CONFIG.debug.showByDefault;
     const preservedSnow = state ? state.entities.snowflakes : [];
     const preservedWorld = state ? state.entities.world : null;
     const fresh = createInitialState();
 
-    fresh.highScore = preservedHighScore;
+    fresh.highScore = Math.max(fresh.highScore, preservedHighScore);
+    fresh.completedLevels = preservedCompleted;
     fresh.showDebug = preservedDebug;
     fresh.entities.snowflakes = preservedSnow;
     fresh.entities.world = preservedWorld;
@@ -194,6 +236,17 @@
     const ts = global.TokenSystem;
     const sun = state.entities.sun;
 
+    if (!Array.isArray(state.completedLevels)) {
+      state.completedLevels = [];
+    }
+    if (!state.completedLevels.includes(level.id)) {
+      state.completedLevels.push(level.id);
+    }
+    if (state.score > state.highScore) {
+      state.highScore = state.score;
+    }
+    saveProgress(state);
+
     state.outcome = {
       kind: "victory",
       title: `${level.name} Complete!`,
@@ -232,6 +285,10 @@
     const sun = state.entities.sun;
 
     state.dangerFlash = 1.0;
+    if (state.score > state.highScore) {
+      state.highScore = state.score;
+    }
+    saveProgress(state);
     state.outcome = {
       kind: "failure",
       title: title || `${level.name} Failed`,
