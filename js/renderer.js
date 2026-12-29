@@ -102,6 +102,9 @@
           this.drawDangerFlash(ctx, width, height, state.dangerFlash);
         }
         this.drawLevelHudPill(ctx, width, state, colors);
+        if (global.SunSystem) {
+          global.SunSystem.renderClockHud(ctx, width);
+        }
         if (state.notification && state.notification.timer > 0 && state.notification.text) {
           this.drawNotificationToast(ctx, width, state.notification, colors);
         }
@@ -110,6 +113,9 @@
       // Developer telemetry & collision bounds (toggle with T or F3)
       if (state.showDebug) {
         this.drawCalibrationGrid(ctx, width, height, colors);
+        if (global.SunSystem) {
+          global.SunSystem.renderDebugVectors(ctx);
+        }
         if (global.Environment) {
           global.Environment.drawDebugBounds(ctx);
         }
@@ -222,11 +228,12 @@
     drawTelemetryPanel(ctx, state, colors) {
       const x = 20;
       const y = 20;
-      const panelW = 304;
-      const panelH = 226;
+      const panelW = 312;
+      const panelH = 246;
 
       const world = state.entities.world;
       const p = state.entities.player;
+      const sun = state.entities.sun;
       const mirrorCount = state.entities.mirrors ? state.entities.mirrors.length : 0;
       const platCount = world
         ? world.groundBlocks.length + world.platforms.length + (world.ledges ? world.ledges.length : 0)
@@ -266,6 +273,9 @@
         global.HeliostatSystem && global.HeliostatSystem.activeMirrorId
           ? `MIRROR  : CAL ${global.HeliostatSystem.activeMirrorId}`
           : "MIRROR  : hover/drag or E",
+        sun
+          ? `SUN     : ${sun.formattedTime}  EL ${Math.round(sun.elevationDeg)}°  RAY ${Math.round(sun.rayAngleDeg)}°`
+          : "SUN     : --",
         `LIVES   : ${state.lives}   SCORE: ${state.score}`,
         `CANVAS  : ${state.screen.width}x${state.screen.height} @${state.screen.dpr}x`,
       ];

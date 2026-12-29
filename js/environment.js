@@ -677,15 +677,21 @@
 
     render(ctx, width, height, state) {
       const colors = global.GAME_CONFIG.colors;
-      const theme = this.getLevelTheme(state.level);
+      const baseTheme = this.getLevelTheme(state.level);
+      const theme = global.SunSystem ? global.SunSystem.getDynamicTheme(baseTheme) : baseTheme;
+      const sunX = global.SunSystem ? global.SunSystem.x : WORLD_DATA.sunPos.x;
+      const sunY = global.SunSystem ? global.SunSystem.y : WORLD_DATA.sunPos.y;
       const t = state.elapsedTime;
       const horizonY = 472;
 
-      // 1. Atmospheric Polar Sky, Stars, Aurora & Solar Beacon
+      // 1. Atmospheric Polar Sky, Stars, Aurora, Solar Arc & Dynamic Sun
       this.drawSky(ctx, width, horizonY, theme, colors);
-      this.drawStars(ctx, width, horizonY, t);
-      this.drawAurora(ctx, width, horizonY, t, theme);
-      this.drawSolarBeacon(ctx, WORLD_DATA.sunPos.x, WORLD_DATA.sunPos.y, t, theme, colors);
+      this.drawStars(ctx, width, horizonY, t, theme.starOpacity);
+      this.drawAurora(ctx, width, horizonY, t, theme, theme.auroraOpacity);
+      if (global.SunSystem) {
+        global.SunSystem.renderArcPath(ctx, state.showDebug);
+      }
+      this.drawSolarBeacon(ctx, sunX, sunY, t, theme, colors);
 
       // 2. Towering Distant Snowy Mountains & Spindrift Plumes
       this.drawSnowyMountains(ctx, width, horizonY);
@@ -725,12 +731,13 @@
       ctx.fillRect(0, 0, width, horizonY + 60);
     },
 
-    drawStars(ctx, width, horizonY, t) {
+    drawStars(ctx, width, horizonY, t, opacityScale) {
+      const scale = opacityScale !== undefined ? opacityScale : 1;
       ctx.save();
       for (let i = 0; i < STARS.length; i += 1) {
         const s = STARS[i];
         const twinkle = 0.35 + 0.65 * (Math.sin(t * s.speed + s.phase) * 0.5 + 0.5);
-        ctx.fillStyle = `rgba(229, 248, 255, ${twinkle * 0.72})`;
+        ctx.fillStyle = `rgba(229, 248, 255, ${twinkle * 0.72 * scale})`;
         ctx.beginPath();
         ctx.arc(s.nx * width, s.ny * horizonY, s.size, 0, Math.PI * 2);
         ctx.fill();
@@ -738,9 +745,10 @@
       ctx.restore();
     },
 
-    drawAurora(ctx, width, horizonY, t, theme) {
+    drawAurora(ctx, width, horizonY, t, theme, opacityScale) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = opacityScale !== undefined ? opacityScale : 1;
 
       const ribbons = [
         { baseY: 112, amp: 24, freq: 0.0042, speed: 0.32, color: theme.auroraA, thickness: 92 },
@@ -795,20 +803,24 @@
       ctx.arc(x, y, haloRadius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Soft crepuscular sunbeams fanning downward across the alpine valley
+      // Incoming sunlight shafts oriented along the real live sun->icefield direction
       ctx.save();
-      const rayAngles = [-0.55, -0.26, 0.04, 0.34, 0.62];
-      rayAngles.forEach((baseAngle, idx) => {
-        const angle = baseAngle + Math.sin(t * 0.28 + idx * 1.1) * 0.035;
-        const spread = 0.075 + (idx % 2) * 0.03;
-        const len = 560;
+      const baseRayAngle = global.SunSystem
+        ? Math.atan2(global.SunSystem.dirX, global.SunSystem.dirY)
+        : 0;
+      const intensity = global.SunSystem ? global.SunSystem.intensity : 0.75;
+      const rayOffsets = [-0.46, -0.22, 0.0, 0.22, 0.46];
+      rayOffsets.forEach((offset, idx) => {
+        const angle = baseRayAngle + offset + Math.sin(t * 0.28 + idx * 1.1) * 0.025;
+        const spread = 0.068 + (idx % 2) * 0.025;
+        const len = 620;
         const grad = ctx.createLinearGradient(
           x,
           y,
           x + Math.sin(angle) * len,
           y + Math.cos(angle) * len
         );
-        grad.addColorStop(0, `rgba(255, 238, 186, ${0.06 + pulse * 0.02})`);
+        grad.addColorStop(0, `rgba(255, 238, 186, ${(0.055 + pulse * 0.02) * intensity})`);
         grad.addColorStop(1, "rgba(255, 238, 186, 0)");
 
         ctx.fillStyle = grad;

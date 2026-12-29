@@ -179,6 +179,9 @@
         global.Environment.resetBridges();
       }
     }
+    if (global.SunSystem && typeof global.SunSystem.reset === "function") {
+      global.SunSystem.reset();
+    }
     if (global.HeliostatSystem && typeof global.HeliostatSystem.reset === "function") {
       global.HeliostatSystem.reset();
     }

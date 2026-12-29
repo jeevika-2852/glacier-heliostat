@@ -1,12 +1,12 @@
-/* Glacier Heliostat - Global Configuration (Phase 6) */
+/* Glacier Heliostat - Global Configuration (Phase 7) */
 
 (function (global) {
   "use strict";
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 6,
-    phaseName: "Heliostat Mirror Installation",
+    phase: 7,
+    phaseName: "Sun Movement System",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({
@@ -22,6 +22,24 @@
       targetFps: 60,
       maxDeltaTime: 0.05, // Clamps dt (50 ms) to keep simulation stable
       fpsSmoothing: 0.9,
+    }),
+
+    // Simulated 12-hour solar day (6:00 AM -> 6:00 PM)
+    sun: Object.freeze({
+      startHour: 6,
+      endHour: 18,
+      dayDurationSeconds: 120, // 2 real minutes per 12-hour cycle at 1x speed
+      loopDay: true,
+      arcCenterX: 640,
+      arcRadiusX: 528,
+      horizonY: 368,
+      arcHeight: 280, // Peaks at y = 88 at 12:00 PM noon
+      targetCenterX: 640,
+      targetCenterY: 492,
+      defaultSpeed: 1,
+      minSpeed: 0,
+      maxSpeed: 8,
+      timeStepHours: 0.5, // [ / ] jump ±30 simulated minutes
     }),
 
     // Explorer character physics & dimensions

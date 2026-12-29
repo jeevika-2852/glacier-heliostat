@@ -46,6 +46,10 @@
       global.Environment.update(dt);
     }
 
+    if (global.SunSystem) {
+      global.SunSystem.update(dt);
+    }
+
     if (global.HeliostatSystem) {
       global.HeliostatSystem.update(dt, state.input);
     }
@@ -133,6 +137,9 @@
         global.Environment.resetInteractables();
         global.Environment.syncToState();
       }
+      if (global.SunSystem) {
+        global.SunSystem.reset();
+      }
       if (global.HeliostatSystem) {
         global.HeliostatSystem.reset();
       }
@@ -159,6 +166,14 @@
         if (global.Player) {
           global.Player.triggerInteract();
         }
+      } else if (key === "[" && global.SunSystem) {
+        global.SunSystem.stepHours(-global.GAME_CONFIG.sun.timeStepHours);
+      } else if (key === "]" && global.SunSystem) {
+        global.SunSystem.stepHours(global.GAME_CONFIG.sun.timeStepHours);
+      } else if ((key === "-" || key === "_") && global.SunSystem) {
+        global.SunSystem.adjustSpeed(-1);
+      } else if ((key === "=" || key === "+") && global.SunSystem) {
+        global.SunSystem.adjustSpeed(1);
       }
     }
   }
@@ -227,6 +242,10 @@
 
     if (global.Environment) {
       global.Environment.init();
+    }
+
+    if (global.SunSystem) {
+      global.SunSystem.init();
     }
 
     if (global.HeliostatSystem) {
