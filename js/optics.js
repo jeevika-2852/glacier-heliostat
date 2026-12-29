@@ -1,30 +1,91 @@
-/* Glacier Heliostat - 2D Sunlight Reflection & Collector Optics (Phase 8) */
+/* Glacier Heliostat - 2D Sunlight Reflection & Moving Collector System (Phase 9) */
 
 (function (global) {
   "use strict";
 
-  // Solar collectors placed cleanly on free terrain across the icefield
+  // Predefined suspended rail tracks spanning both crevasse bridges
+  const TRACK_DEFS = Object.freeze({
+    west: Object.freeze({
+      id: "west-bridge-track",
+      x1: 344,
+      y1: 482,
+      x2: 486,
+      y2: 470,
+      bow: 20, // follows west-arch-bridge curve overhead
+      speed: 0.22, // full sweep factor per second
+      phaseOffset: 0.0,
+    }),
+    east: Object.freeze({
+      id: "east-bridge-track",
+      x1: 798,
+      y1: 468,
+      x2: 934,
+      y2: 476,
+      bow: 10, // taut suspended rail spanning east open crevasse
+      speed: 0.17,
+      phaseOffset: 1.8,
+    }),
+  });
+
+  // 3 static alpine collectors + 2 moving track collectors over crevasse bridges
+  // normalAngleDeg defines the direction the ACTIVE receiving surface faces
   const COLLECTOR_DEFS = Object.freeze([
     Object.freeze({
       id: "C1",
       name: "West Receiver",
+      moving: false,
       x: 310,
       baseY: 522,
       lensY: 472,
+      normalAngleDeg: -102,
+      halfW: 20,
+      points: 150,
     }),
     Object.freeze({
       id: "C2",
       name: "Central Receiver",
+      moving: false,
       x: 716,
       baseY: 508,
       lensY: 458,
+      normalAngleDeg: -90,
+      halfW: 22,
+      points: 150,
     }),
     Object.freeze({
       id: "C3",
       name: "East Receiver",
+      moving: false,
       x: 992,
       baseY: 522,
       lensY: 472,
+      normalAngleDeg: -78,
+      halfW: 20,
+      points: 150,
+    }),
+    Object.freeze({
+      id: "C4",
+      name: "West Bridge Shuttle",
+      moving: true,
+      trackKey: "west",
+      x: 415,
+      baseY: 482,
+      lensY: 452,
+      normalAngleDeg: -90,
+      halfW: 24,
+      points: 200,
+    }),
+    Object.freeze({
+      id: "C5",
+      name: "East Chasm Shuttle",
+      moving: true,
+      trackKey: "east",
+      x: 866,
+      baseY: 472,
+      lensY: 444,
+      normalAngleDeg: -90,
+      halfW: 24,
+      points: 200,
     }),
   ]);
 
@@ -36,6 +97,24 @@
       y: dy - 2 * dot * ny,
       dot,
     };
+  }
+
+  // Evaluate position & slope tangent along a curved track (u in [0, 1])
+  function sampleTrack(track, u) {
+    const clamped = Math.min(1, Math.max(0, u));
+    const inv = 1 - clamped;
+    const midX = (track.x1 + track.x2) / 2;
+    const midY = (track.y1 + track.y2) / 2 - track.bow;
+
+    const x = inv * inv * track.x1 + 2 * inv * clamped * midX + clamped * clamped * track.x2;
+    const y = inv * inv * track.y1 + 2 * inv * clamped * midY + clamped * clamped * track.y2;
+
+    // Exact Bezier derivative for subtle collector rail tilt
+    const tx = 2 * inv * (midX - track.x1) + 2 * clamped * (track.x2 - midX);
+    const ty = 2 * inv * (midY - track.y1) + 2 * clamped * (track.y2 - midY);
+    const slopeAngleDeg = (Math.atan2(ty, tx) * 180) / Math.PI;
+
+    return { x, y, slopeAngleDeg };
   }
 
   // Ray-circle intersection returning nearest positive distance t
@@ -56,6 +135,24 @@
     const t2 = (-b + sqrtDisc) / 2;
     if (t2 > 2) {
       return t2;
+    }
+    return null;
+  }
+
+  // Exact ray vs line-segment intersection (for active collector aperture plates)
+  function intersectRaySegment(ox, oy, dx, dy, ax, ay, bx, by) {
+    const sx = bx - ax;
+    const sy = by - ay;
+    const denom = dx * sy - dy * sx;
+    if (Math.abs(denom) < 1e-6) {
+      return null;
+    }
+    const qpx = ax - ox;
+    const qpy = ay - oy;
+    const t = (qpx * sy - qpy * sx) / denom;
+    const u = (qpx * dy - qpy * dx) / denom;
+    if (t > 2 && u >= 0 && u <= 1) {
+      return t;
     }
     return null;
   }
@@ -101,9 +198,11 @@
 
   const OpticsSystem = {
     collectors: [],
+    tracks: TRACK_DEFS,
     primaryBeams: [], // Direct sun -> mirror rays
     reflectedBeams: [], // Mirror -> mirror / collector / terrain rays
     litMirrorIds: new Set(),
+    glowMotes: [],
 
     init() {
       this.reset();
@@ -113,14 +212,23 @@
     reset() {
       this.collectors = COLLECTOR_DEFS.map((def) => ({
         ...def,
+        trackU: 0.5,
+        slopeAngleDeg: 0,
         charge: 0,
         energized: false,
         hitThisFrame: false,
+        hitBackThisFrame: false,
         hitStrength: 0,
+        hitX: def.x,
+        hitY: def.lensY,
+        glowIntensity: 0,
+        moteTimer: 0,
       }));
       this.primaryBeams = [];
       this.reflectedBeams = [];
       this.litMirrorIds = new Set();
+      this.glowMotes = [];
+      this.updateMovingCollectors(0);
       this.syncToState();
     },
 
@@ -128,12 +236,14 @@
       global.GAME_STATE.entities.targets = this.collectors.map((c) => ({
         id: c.id,
         name: c.name,
-        x: c.x,
-        baseY: c.baseY,
-        lensY: c.lensY,
+        moving: c.moving,
+        x: Math.round(c.x * 10) / 10,
+        baseY: Math.round(c.baseY * 10) / 10,
+        lensY: Math.round(c.lensY * 10) / 10,
         charge: Math.round(c.charge * 100),
         energized: c.energized,
         hit: c.hitThisFrame,
+        illuminated: c.glowIntensity > 0.15,
       }));
     },
 
@@ -141,7 +251,54 @@
       return this.collectors.filter((c) => c.energized).length;
     },
 
-    // Trace one reflected ray against mirrors, collectors, solid ground & screen bounds
+    getIlluminatedCount() {
+      return this.collectors.filter((c) => c.hitThisFrame).length;
+    },
+
+    // Exact world-space active aperture plate endpoints & outward normal vector
+    getCollectorGeometry(collector) {
+      const normalRad = ((collector.normalAngleDeg + collector.slopeAngleDeg * 0.45) * Math.PI) / 180;
+      const nx = Math.cos(normalRad);
+      const ny = Math.sin(normalRad);
+      // Tangent perpendicular to outward normal
+      const tx = -ny;
+      const ty = nx;
+      const hw = collector.halfW || global.GAME_CONFIG.optics.collectorApertureHalfW;
+
+      return {
+        nx,
+        ny,
+        tx,
+        ty,
+        ax: collector.x - tx * hw,
+        ay: collector.lensY - ty * hw,
+        bx: collector.x + tx * hw,
+        by: collector.lensY + ty * hw,
+      };
+    },
+
+    updateMovingCollectors(elapsedTime) {
+      for (let i = 0; i < this.collectors.length; i += 1) {
+        const c = this.collectors[i];
+        if (!c.moving || !c.trackKey) {
+          continue;
+        }
+        const track = this.tracks[c.trackKey];
+        if (!track) {
+          continue;
+        }
+        // Smooth ping-pong rail oscillation across the crevasse bridge
+        const u = 0.5 + 0.46 * Math.sin(elapsedTime * track.speed * Math.PI * 2 + track.phaseOffset);
+        const sample = sampleTrack(track, u);
+        c.trackU = u;
+        c.x = sample.x;
+        c.baseY = sample.y;
+        c.lensY = sample.y - 26;
+        c.slopeAngleDeg = sample.slopeAngleDeg;
+      }
+    },
+
+    // Trace one reflected ray against mirrors, collector ACTIVE surfaces, ground & edges
     traceSegment(ox, oy, dx, dy, strength, bounce, visited, screenW, screenH) {
       const cfg = global.GAME_CONFIG.optics;
       const mirrors = global.HeliostatSystem ? global.HeliostatSystem.mirrors : [];
@@ -153,6 +310,8 @@
       let bestT = intersectViewport(ox, oy, dx, dy, screenW, screenH);
       let hitType = "edge";
       let hitObj = null;
+      let hitActiveFront = false;
+      let hitAlignment = 1;
 
       // Check heliostat mirrors for multi-bounce chains
       for (let i = 0; i < mirrors.length; i += 1) {
@@ -165,17 +324,29 @@
           bestT = t;
           hitType = "mirror";
           hitObj = m;
+          hitActiveFront = false;
         }
       }
 
-      // Check solar collectors
+      // Check solar collector ACTIVE receiving surface segments
       for (let i = 0; i < this.collectors.length; i += 1) {
         const c = this.collectors[i];
-        const t = intersectRayCircle(ox, oy, dx, dy, c.x, c.lensY, cfg.collectorHitRadius);
+        const geom = this.getCollectorGeometry(c);
+        const t = intersectRaySegment(ox, oy, dx, dy, geom.ax, geom.ay, geom.bx, geom.by);
         if (t !== null && t < bestT) {
           bestT = t;
-          hitType = "collector";
           hitObj = c;
+          const dot = dx * geom.nx + dy * geom.ny;
+          if (dot < -0.08) {
+            // Intersects the glowing front ACTIVE surface!
+            hitType = "collector";
+            hitActiveFront = true;
+            hitAlignment = Math.min(1, -dot * 1.15);
+          } else {
+            // Hits rear metallic shield — blocks beam without charging collector
+            hitType = "collector-back";
+            hitActiveFront = false;
+          }
         }
       }
 
@@ -187,6 +358,7 @@
           bestT = t;
           hitType = "ground";
           hitObj = g;
+          hitActiveFront = false;
         }
       }
 
@@ -205,13 +377,16 @@
         hitType,
       });
 
-      if (hitType === "collector" && hitObj) {
+      if (hitType === "collector" && hitActiveFront && hitObj) {
         hitObj.hitThisFrame = true;
-        hitObj.hitStrength = Math.max(hitObj.hitStrength, strength);
+        hitObj.hitStrength = Math.max(hitObj.hitStrength, strength * hitAlignment);
+        hitObj.hitX = ex;
+        hitObj.hitY = ey;
+      } else if (hitType === "collector-back" && hitObj) {
+        hitObj.hitBackThisFrame = true;
       } else if (hitType === "mirror" && hitObj && bounce < cfg.maxBounces) {
         const normal = global.HeliostatSystem.getMirrorNormal(hitObj);
         const refl = reflectVector(dx, dy, normal.x, normal.y);
-        // Only reflect if hitting the glossy front side of the next mirror
         if (refl.dot < -0.05) {
           this.litMirrorIds.add(hitObj.id);
           const nextVisited = new Set(visited);
@@ -231,11 +406,27 @@
       }
     },
 
+    spawnGlowMote(collector) {
+      this.glowMotes.push({
+        x: collector.x + (Math.random() - 0.5) * collector.halfW * 1.6,
+        y: collector.lensY - 2,
+        vx: (Math.random() - 0.5) * 18,
+        vy: -24 - Math.random() * 28,
+        r: 1.5 + Math.random() * 2.4,
+        life: 0,
+        maxLife: 0.55 + Math.random() * 0.35,
+        color: collector.energized ? "#98ffd6" : "#ffe69e",
+      });
+    },
+
     update(dt) {
       const cfg = global.GAME_CONFIG.optics;
       const state = global.GAME_STATE;
       const sun = global.SunSystem;
       const heliostats = global.HeliostatSystem;
+
+      // Move rail-mounted collectors continuously along crevasse bridge tracks
+      this.updateMovingCollectors(state.elapsedTime);
 
       this.primaryBeams = [];
       this.reflectedBeams = [];
@@ -243,6 +434,7 @@
 
       for (let i = 0; i < this.collectors.length; i += 1) {
         this.collectors[i].hitThisFrame = false;
+        this.collectors[i].hitBackThisFrame = false;
         this.collectors[i].hitStrength = 0;
       }
 
@@ -261,7 +453,6 @@
         const normal = heliostats.getMirrorNormal(m);
         const refl = reflectVector(inRay.x, inRay.y, normal.x, normal.y);
 
-        // Mirror catches sunlight cleanly on its reflective front face (dot < 0)
         if (refl.dot < -0.05) {
           const incidenceFactor = Math.min(1, -refl.dot * 1.15);
           const strength = Math.max(0.18, inRay.intensity * incidenceFactor);
@@ -291,22 +482,34 @@
         }
       }
 
-      // Charge / cool down solar collectors during active gameplay
-      if (state.status === global.GAME_STATUS.PLAYING) {
-        for (let i = 0; i < this.collectors.length; i += 1) {
-          const c = this.collectors[i];
+      // Smooth illumination glow, luminous motes, and active charging
+      for (let i = 0; i < this.collectors.length; i += 1) {
+        const c = this.collectors[i];
+        const targetGlow = c.energized ? 1 : c.hitThisFrame ? Math.max(0.55, c.hitStrength) : 0;
+        c.glowIntensity += (targetGlow - c.glowIntensity) * Math.min(1, dt * 8);
+
+        if (c.hitThisFrame || c.energized) {
+          c.moteTimer += dt;
+          if (c.moteTimer >= (c.energized ? 0.14 : 0.1)) {
+            c.moteTimer = 0;
+            this.spawnGlowMote(c);
+          }
+        }
+
+        if (state.status === global.GAME_STATUS.PLAYING) {
           if (c.hitThisFrame) {
             if (!c.energized) {
               c.charge = Math.min(1, c.charge + cfg.chargeRate * c.hitStrength * dt);
               if (c.charge >= 1) {
                 c.energized = true;
-                state.score += cfg.collectorPoints;
+                const bonus = c.points || (c.moving ? cfg.movingCollectorPoints : cfg.collectorPoints);
+                state.score += bonus;
                 if (state.score > state.highScore) {
                   state.highScore = state.score;
                 }
                 if (typeof global.showNotification === "function") {
                   global.showNotification(
-                    `${c.id} (${c.name}) fully energized! (+${cfg.collectorPoints})`,
+                    `${c.id} (${c.name}) fully energized! (+${bonus})`,
                     2.8
                   );
                 }
@@ -318,96 +521,240 @@
         }
       }
 
+      // Animate luminous illumination motes
+      for (let i = this.glowMotes.length - 1; i >= 0; i -= 1) {
+        const mote = this.glowMotes[i];
+        mote.life += dt;
+        mote.x += mote.vx * dt;
+        mote.y += mote.vy * dt;
+        if (mote.life >= mote.maxLife) {
+          this.glowMotes.splice(i, 1);
+        }
+      }
+
       this.syncToState();
+    },
+
+    renderTracks(ctx) {
+      Object.values(this.tracks).forEach((track) => {
+        const midX = (track.x1 + track.x2) / 2;
+        const midY = (track.y1 + track.y2) / 2 - track.bow;
+
+        ctx.save();
+
+        // Anchor rail pylons seated onto each crevasse rim
+        [
+          { x: track.x1, y: track.y1 },
+          { x: track.x2, y: track.y2 },
+        ].forEach((pt) => {
+          ctx.fillStyle = "#223b52";
+          ctx.fillRect(pt.x - 4, pt.y - 6, 8, 44);
+          ctx.fillStyle = "#7be2f5";
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y - 6, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Dark structural cable / rail underside
+        ctx.strokeStyle = "rgba(18, 48, 72, 0.85)";
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(track.x1, track.y1);
+        ctx.quadraticCurveTo(midX, midY, track.x2, track.y2);
+        ctx.stroke();
+
+        // Frosted cyan rail guide gleam
+        ctx.strokeStyle = "rgba(164, 232, 250, 0.68)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(track.x1, track.y1 - 1);
+        ctx.quadraticCurveTo(midX, midY - 1, track.x2, track.y2 - 1);
+        ctx.stroke();
+
+        ctx.restore();
+      });
     },
 
     renderCollectors(ctx, state) {
       const t = state.elapsedTime;
 
       this.collectors.forEach((c) => {
-        const pulse = Math.sin(t * 3.1 + c.x * 0.01) * 0.5 + 0.5;
+        const pulse = Math.sin(t * 3.4 + c.x * 0.015) * 0.5 + 0.5;
+        const geom = this.getCollectorGeometry(c);
         const lit = c.hitThisFrame || c.energized;
+        const plateAngle = ((c.normalAngleDeg + c.slopeAngleDeg * 0.45) * Math.PI) / 180 + Math.PI / 2;
 
         ctx.save();
 
-        // Anchored steel receiver tower
-        ctx.fillStyle = "#1c3448";
-        ctx.beginPath();
-        ctx.roundRect(c.x - 16, c.baseY - 8, 32, 8, 3);
-        ctx.fill();
+        // Support mount (rail carriage for moving shuttles, steel tower for static collectors)
+        if (c.moving) {
+          ctx.fillStyle = "#1c3448";
+          ctx.beginPath();
+          ctx.roundRect(c.x - 14, c.baseY - 6, 28, 12, 4);
+          ctx.fill();
+          ctx.strokeStyle = "#8ce0f8";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
 
-        ctx.fillStyle = "#3c5a74";
-        ctx.beginPath();
-        ctx.moveTo(c.x - 10, c.baseY - 6);
-        ctx.lineTo(c.x - 4, c.lensY + 12);
-        ctx.lineTo(c.x + 4, c.lensY + 12);
-        ctx.lineTo(c.x + 10, c.baseY - 6);
-        ctx.closePath();
-        ctx.fill();
+          // Tiny glowing carriage guide wheels
+          ctx.fillStyle = lit ? "#ffe69e" : "#7be2f5";
+          ctx.beginPath();
+          ctx.arc(c.x - 8, c.baseY, 2.8, 0, Math.PI * 2);
+          ctx.arc(c.x + 8, c.baseY, 2.8, 0, Math.PI * 2);
+          ctx.fill();
 
-        // Ambient glow behind lens when hit or energized
-        if (lit || c.charge > 0.02) {
-          const r = c.energized ? 44 + pulse * 10 : 28 + c.charge * 18;
-          const aura = ctx.createRadialGradient(c.x, c.lensY, 4, c.x, c.lensY, r);
+          // Short hydraulic neck up to active receiver panel
+          ctx.strokeStyle = "#62829e";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(c.x, c.baseY - 5);
+          ctx.lineTo(c.x, c.lensY + 6);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "#1c3448";
+          ctx.beginPath();
+          ctx.roundRect(c.x - 16, c.baseY - 8, 32, 8, 3);
+          ctx.fill();
+
+          ctx.fillStyle = "#3c5a74";
+          ctx.beginPath();
+          ctx.moveTo(c.x - 10, c.baseY - 6);
+          ctx.lineTo(c.x - 4, c.lensY + 8);
+          ctx.lineTo(c.x + 4, c.lensY + 8);
+          ctx.lineTo(c.x + 10, c.baseY - 6);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Expanding glowing illumination bloom & ripple rings when receiving sunlight!
+        if (c.glowIntensity > 0.04) {
+          const glowR = (c.energized ? 52 : 42) + pulse * 14 * c.glowIntensity;
+          const aura = ctx.createRadialGradient(c.x, c.lensY, 4, c.x, c.lensY, glowR);
           aura.addColorStop(
             0,
-            c.energized ? "rgba(130, 255, 206, 0.72)" : "rgba(255, 224, 128, 0.68)"
+            c.energized
+              ? `rgba(140, 255, 212, ${0.82 * c.glowIntensity})`
+              : `rgba(255, 232, 136, ${0.78 * c.glowIntensity})`
+          );
+          aura.addColorStop(
+            0.48,
+            c.energized
+              ? `rgba(72, 224, 182, ${0.34 * c.glowIntensity})`
+              : `rgba(255, 198, 92, ${0.32 * c.glowIntensity})`
           );
           aura.addColorStop(1, "rgba(0, 0, 0, 0)");
           ctx.fillStyle = aura;
           ctx.beginPath();
-          ctx.arc(c.x, c.lensY, r, 0, Math.PI * 2);
+          ctx.arc(c.x, c.lensY, glowR, 0, Math.PI * 2);
           ctx.fill();
+
+          // Concentric animated halo ring while actively illuminated
+          if (c.hitThisFrame || c.energized) {
+            const rippleR = 20 + ((t * 1.4 + c.x * 0.01) % 1) * 26;
+            const rippleAlpha = (1 - (rippleR - 20) / 26) * 0.58;
+            ctx.strokeStyle = c.energized
+              ? `rgba(166, 255, 222, ${rippleAlpha})`
+              : `rgba(255, 234, 152, ${rippleAlpha})`;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(c.x, c.lensY, rippleR, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
 
-        // Outer metallic cradle ring
-        ctx.strokeStyle = c.energized ? "#8ef7cc" : lit ? "#ffd878" : "#6b8ba6";
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.arc(c.x, c.lensY, 16, 0, Math.PI * 2);
-        ctx.stroke();
+        // Oriented receiver panel: metallic rear casing + glowing ACTIVE front crystal surface
+        ctx.save();
+        ctx.translate(c.x, c.lensY);
+        ctx.rotate(plateAngle);
 
-        // Progress charge arc around lens ring
+        // Dark rear shield (non-receiving side)
+        ctx.fillStyle = "#1f3548";
+        ctx.beginPath();
+        ctx.roundRect(-c.halfW - 2, 0, (c.halfW + 2) * 2, 9, [2, 2, 5, 5]);
+        ctx.fill();
+
+        // Active glowing front aperture surface
+        const activeGrad = ctx.createLinearGradient(-c.halfW, -6, c.halfW, 0);
+        if (c.energized) {
+          activeGrad.addColorStop(0, "#72f5c8");
+          activeGrad.addColorStop(0.5, "#f0fff9");
+          activeGrad.addColorStop(1, "#5ce8b6");
+        } else if (c.hitThisFrame) {
+          activeGrad.addColorStop(0, "#ffcf6a");
+          activeGrad.addColorStop(0.5, "#fffef0");
+          activeGrad.addColorStop(1, "#ffca5c");
+        } else {
+          activeGrad.addColorStop(0, "#3b7fa1");
+          activeGrad.addColorStop(0.5, "#a6e2f8");
+          activeGrad.addColorStop(1, "#3b7fa1");
+        }
+        ctx.fillStyle = activeGrad;
+        ctx.beginPath();
+        ctx.roundRect(-c.halfW, -5, c.halfW * 2, 6, 3);
+        ctx.fill();
+
+        // Crisp aperture frame highlight
+        ctx.strokeStyle = c.energized ? "#caffec" : lit ? "#fff6d2" : "rgba(182, 232, 248, 0.68)";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+
+        // Thin circular charge meter tucked neatly around center
         if (c.charge > 0) {
           ctx.strokeStyle = c.energized ? "#a6ffe0" : "#ffd274";
-          ctx.lineWidth = 3.2;
+          ctx.lineWidth = 2.6;
           ctx.beginPath();
-          ctx.arc(c.x, c.lensY, 20, -Math.PI / 2, -Math.PI / 2 + c.charge * Math.PI * 2);
+          ctx.arc(c.x, c.lensY, c.halfW + 6, -Math.PI / 2, -Math.PI / 2 + c.charge * Math.PI * 2);
           ctx.stroke();
         }
 
-        // Inner faceted solar crystal orb
-        const orbGrad = ctx.createRadialGradient(c.x - 3, c.lensY - 3, 2, c.x, c.lensY, 12);
-        if (c.energized) {
-          orbGrad.addColorStop(0, "#f2fff9");
-          orbGrad.addColorStop(0.6, "#6ef2c2");
-          orbGrad.addColorStop(1, "#1e8f76");
-        } else if (lit) {
-          orbGrad.addColorStop(0, "#fffdf0");
-          orbGrad.addColorStop(0.6, "#ffd26a");
-          orbGrad.addColorStop(1, "#c47d24");
-        } else {
-          orbGrad.addColorStop(0, "#9ecce0");
-          orbGrad.addColorStop(0.6, "#3a7698");
-          orbGrad.addColorStop(1, "#163850");
+        // Exact beam intersection hot-spot flare on the active surface
+        if (c.hitThisFrame) {
+          const spot = ctx.createRadialGradient(c.hitX, c.hitY, 1, c.hitX, c.hitY, 14);
+          spot.addColorStop(0, "#ffffff");
+          spot.addColorStop(0.45, "rgba(255, 232, 138, 0.85)");
+          spot.addColorStop(1, "rgba(255, 214, 112, 0)");
+          ctx.fillStyle = spot;
+          ctx.beginPath();
+          ctx.arc(c.hitX, c.hitY, 14, 0, Math.PI * 2);
+          ctx.fill();
         }
-        ctx.fillStyle = orbGrad;
-        ctx.beginPath();
-        ctx.arc(c.x, c.lensY, 11.5, 0, Math.PI * 2);
-        ctx.fill();
 
-        // Compact collector label underneath base when playing
+        // Compact status badge during play
         if (state.status === global.GAME_STATUS.PLAYING) {
+          const pct = Math.round(c.charge * 100);
+          const tag = c.energized
+            ? `${c.id} FULL`
+            : c.hitThisFrame
+              ? `${c.id} LIT ${pct}%`
+              : `${c.id} ${pct}%`;
           ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
           ctx.textAlign = "center";
-          ctx.textBaseline = "top";
-          ctx.fillStyle = c.energized ? "#9efad7" : "#e8f8ff";
-          const pct = Math.round(c.charge * 100);
-          ctx.fillText(c.energized ? `${c.id} FULL` : `${c.id} ${pct}%`, c.x, c.lensY - 32);
+          ctx.textBaseline = "bottom";
+          ctx.fillStyle = c.energized ? "#9efad7" : c.hitThisFrame ? "#ffe9a3" : "#d8effa";
+          ctx.fillText(tag, c.x, c.lensY - 19);
         }
 
+        // Store geom usage cleanly (kept here for easy visual debugging)
+        void geom;
         ctx.restore();
       });
+
+      // Render rising luminous motes from illuminated collectors
+      if (this.glowMotes.length > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        this.glowMotes.forEach((mote) => {
+          const alpha = Math.max(0, 1 - mote.life / mote.maxLife);
+          ctx.globalAlpha = alpha * 0.9;
+          ctx.fillStyle = mote.color;
+          ctx.beginPath();
+          ctx.arc(mote.x, mote.y, mote.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+      }
     },
 
     renderBeams(ctx, state) {
@@ -444,7 +791,6 @@
       this.reflectedBeams.forEach((b) => {
         const s = b.strength * shimmer;
 
-        // Wide warm outer glow
         ctx.strokeStyle = `rgba(255, 206, 102, ${0.24 * s})`;
         ctx.lineWidth = 16;
         ctx.beginPath();
@@ -452,7 +798,6 @@
         ctx.lineTo(b.x2, b.y2);
         ctx.stroke();
 
-        // Focused golden shaft
         ctx.strokeStyle = `rgba(255, 230, 142, ${0.58 * s})`;
         ctx.lineWidth = 5.5;
         ctx.beginPath();
@@ -460,7 +805,6 @@
         ctx.lineTo(b.x2, b.y2);
         ctx.stroke();
 
-        // Brilliant white-gold core
         ctx.strokeStyle = `rgba(255, 252, 232, ${0.95 * s})`;
         ctx.lineWidth = 2.0;
         ctx.beginPath();
@@ -468,16 +812,21 @@
         ctx.lineTo(b.x2, b.y2);
         ctx.stroke();
 
-        // Impact caustic glint on collector or snow surface
+        // Impact caustic glint on ground, active collector, or cool spark on rear casing
         if (b.hitType === "ground" || b.hitType === "collector") {
-          const r = b.hitType === "collector" ? 26 * s : 16 * s;
+          const r = b.hitType === "collector" ? 28 * s : 16 * s;
           const flare = ctx.createRadialGradient(b.x2, b.y2, 2, b.x2, b.y2, Math.max(4, r));
           flare.addColorStop(0, `rgba(255, 252, 232, ${0.95 * s})`);
-          flare.addColorStop(0.45, `rgba(255, 214, 112, ${0.55 * s})`);
+          flare.addColorStop(0.45, `rgba(255, 214, 112, ${0.58 * s})`);
           flare.addColorStop(1, "rgba(255, 214, 112, 0)");
           ctx.fillStyle = flare;
           ctx.beginPath();
           ctx.arc(b.x2, b.y2, Math.max(4, r), 0, Math.PI * 2);
+          ctx.fill();
+        } else if (b.hitType === "collector-back") {
+          ctx.fillStyle = "rgba(182, 224, 245, 0.72)";
+          ctx.beginPath();
+          ctx.arc(b.x2, b.y2, 4.5, 0, Math.PI * 2);
           ctx.fill();
         }
       });
@@ -503,14 +852,24 @@
     },
 
     drawDebugBounds(ctx) {
-      const cfg = global.GAME_CONFIG.optics;
       ctx.save();
-      ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = "rgba(134, 247, 200, 0.75)";
-      ctx.lineWidth = 1.3;
       this.collectors.forEach((c) => {
+        const geom = this.getCollectorGeometry(c);
+        // Active receiving surface line (emerald)
+        ctx.setLineDash([]);
+        ctx.strokeStyle = c.hitThisFrame ? "#ffe680" : "#5ef2be";
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(c.x, c.lensY, cfg.collectorHitRadius, 0, Math.PI * 2);
+        ctx.moveTo(geom.ax, geom.ay);
+        ctx.lineTo(geom.bx, geom.by);
+        ctx.stroke();
+
+        // Outward normal arrow showing active face orientation
+        ctx.strokeStyle = "rgba(154, 255, 218, 0.85)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(c.x, c.lensY);
+        ctx.lineTo(c.x + geom.nx * 20, c.lensY + geom.ny * 20);
         ctx.stroke();
       });
       ctx.restore();
@@ -519,4 +878,5 @@
 
   global.OpticsSystem = OpticsSystem;
   global.reflectVector = reflectVector;
+  global.intersectRaySegment = intersectRaySegment;
 })(window);

@@ -5,8 +5,8 @@
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 8,
-    phaseName: "Sunlight Reflection Mechanics",
+    phase: 9,
+    phaseName: "Moving Collector System",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({
@@ -42,15 +42,17 @@
       timeStepHours: 0.5, // [ / ] jump ±30 simulated minutes
     }),
 
-    // 2D sunlight reflection & collector optics configuration
+    // 2D sunlight reflection & moving collector optics configuration
     optics: Object.freeze({
       maxBounces: 4,
       beamAttenuation: 0.88,
       mirrorHitRadius: 24,
       collectorHitRadius: 24,
-      chargeRate: 0.52, // per second at full intensity
+      collectorApertureHalfW: 22,
+      chargeRate: 0.56, // per second at full aligned intensity
       decayRate: 0.14,
       collectorPoints: 150,
+      movingCollectorPoints: 200,
     }),
 
     // Explorer character physics & dimensions

@@ -81,6 +81,9 @@
       }
 
       if (global.OpticsSystem) {
+        if (typeof global.OpticsSystem.renderTracks === "function") {
+          global.OpticsSystem.renderTracks(ctx);
+        }
         global.OpticsSystem.renderCollectors(ctx, state);
       }
 
@@ -170,8 +173,9 @@
         global.GAME_CONFIG.levels[0];
 
       const energized = global.OpticsSystem ? global.OpticsSystem.getEnergizedCount() : 0;
+      const litCount = global.OpticsSystem ? global.OpticsSystem.getIlluminatedCount() : 0;
       const totalTargets = state.entities.targets ? state.entities.targets.length : 0;
-      const label = `LVL ${level.id} · ${level.name.toUpperCase()}  |  COL ${energized}/${totalTargets}  |  LIVES ${state.lives}  |  SCORE ${state.score}`;
+      const label = `LVL ${level.id} · ${level.name.toUpperCase()}  |  COL ${energized}/${totalTargets}${litCount ? ` (${litCount} LIT)` : ""}  |  LIVES ${state.lives}  |  SCORE ${state.score}`;
       ctx.save();
       ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       const textWidth = ctx.measureText(label).width;
