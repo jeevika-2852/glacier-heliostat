@@ -75,6 +75,11 @@
         }
       }
 
+      // Render heliostat mirror mounts behind explorer
+      if (global.HeliostatSystem) {
+        global.HeliostatSystem.renderMounts(ctx, state, isPlaying);
+      }
+
       // Render alpine explorer character
       if (global.Player) {
         global.Player.render(ctx, state);
@@ -83,6 +88,12 @@
       // Continuous parallax snowfall drifting across the alpine world
       if (global.SnowSystem) {
         global.SnowSystem.render(ctx);
+      }
+
+      // Crisp mirror alignment angle tags, [E] aim badges & dual-axis gauge card
+      if (global.HeliostatSystem) {
+        const promptMirrorId = global.Player ? global.Player.nearestMirrorId : null;
+        global.HeliostatSystem.renderOverlays(ctx, state, isPlaying, promptMirrorId);
       }
 
       // Compact HUD during active play
@@ -101,6 +112,9 @@
         this.drawCalibrationGrid(ctx, width, height, colors);
         if (global.Environment) {
           global.Environment.drawDebugBounds(ctx);
+        }
+        if (global.HeliostatSystem) {
+          global.HeliostatSystem.drawDebugBounds(ctx);
         }
         if (global.Player) {
           global.Player.drawDebugBounds(ctx);
@@ -208,11 +222,12 @@
     drawTelemetryPanel(ctx, state, colors) {
       const x = 20;
       const y = 20;
-      const panelW = 294;
-      const panelH = 206;
+      const panelW = 304;
+      const panelH = 226;
 
       const world = state.entities.world;
       const p = state.entities.player;
+      const mirrorCount = state.entities.mirrors ? state.entities.mirrors.length : 0;
       const platCount = world
         ? world.groundBlocks.length + world.platforms.length + (world.ledges ? world.ledges.length : 0)
         : 0;
@@ -235,7 +250,7 @@
       const lines = [
         `STATE   : ${state.status.toUpperCase()}  LVL ${state.level}`,
         `FPS     : ${state.fps.toFixed(1)}  (dt ${(state.deltaTime * 1000).toFixed(1)} ms)`,
-        `WORLD   : ${platCount}P · ${bridgeCount}B · ${crevasseCount}C`,
+        `WORLD   : ${platCount}P · ${bridgeCount}B · ${crevasseCount}C · ${mirrorCount}M`,
         p
           ? `PLAYER  : (${Math.round(p.x)}, ${Math.round(p.y)}) ${p.animState.toUpperCase()}`
           : "PLAYER  : --",
@@ -248,6 +263,9 @@
         p
           ? `CREV    : ${p.inCrevasse ? "FALLING!" : "safe"}  (falls ${state.crevasseFalls})`
           : "CREV    : --",
+        global.HeliostatSystem && global.HeliostatSystem.activeMirrorId
+          ? `MIRROR  : CAL ${global.HeliostatSystem.activeMirrorId}`
+          : "MIRROR  : hover/drag or E",
         `LIVES   : ${state.lives}   SCORE: ${state.score}`,
         `CANVAS  : ${state.screen.width}x${state.screen.height} @${state.screen.dpr}x`,
       ];

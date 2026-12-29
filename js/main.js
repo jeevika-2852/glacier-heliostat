@@ -24,11 +24,30 @@
     }
   }
 
+  function toLogicalCoords(event) {
+    const canvas = global.GameRenderer.canvas;
+    if (!canvas) {
+      return { x: 0, y: 0 };
+    }
+    const rect = canvas.getBoundingClientRect();
+    const { logicalWidth, logicalHeight } = global.GAME_CONFIG.canvas;
+    const scaleX = rect.width ? logicalWidth / rect.width : 1;
+    const scaleY = rect.height ? logicalHeight / rect.height : 1;
+    return {
+      x: (event.clientX - rect.left) * scaleX,
+      y: (event.clientY - rect.top) * scaleY,
+    };
+  }
+
   function update(dt) {
     const state = global.GAME_STATE;
 
     if (global.Environment) {
       global.Environment.update(dt);
+    }
+
+    if (global.HeliostatSystem) {
+      global.HeliostatSystem.update(dt, state.input);
     }
 
     if (global.SnowSystem) {
@@ -77,6 +96,10 @@
     }
 
     if (key === "escape") {
+      // Exit mirror calibration first before returning to Main Menu
+      if (global.HeliostatSystem && global.HeliostatSystem.exitCalibration()) {
+        return;
+      }
       if (global.MenuUI) {
         global.MenuUI.handleEscape();
       }
@@ -110,6 +133,9 @@
         global.Environment.resetInteractables();
         global.Environment.syncToState();
       }
+      if (global.HeliostatSystem) {
+        global.HeliostatSystem.reset();
+      }
       if (global.Player) {
         global.Player.reset();
       }
@@ -124,7 +150,8 @@
     }
 
     if (state.status === global.GAME_STATUS.PLAYING) {
-      if (key === " " || key === "arrowup" || key === "w") {
+      const calibrating = global.HeliostatSystem && global.HeliostatSystem.isCalibrating();
+      if (!calibrating && (key === " " || key === "arrowup" || key === "w")) {
         if (global.Player) {
           global.Player.queueJump();
         }
@@ -133,6 +160,42 @@
           global.Player.triggerInteract();
         }
       }
+    }
+  }
+
+  function handlePointerMove(event) {
+    const pt = toLogicalCoords(event);
+    global.GAME_STATE.input.pointer.x = pt.x;
+    global.GAME_STATE.input.pointer.y = pt.y;
+    if (global.HeliostatSystem) {
+      global.HeliostatSystem.handlePointerMove(pt.x, pt.y);
+    }
+  }
+
+  function handlePointerDown(event) {
+    if (event.button !== 0) {
+      return;
+    }
+    const pt = toLogicalCoords(event);
+    global.GAME_STATE.input.pointer.x = pt.x;
+    global.GAME_STATE.input.pointer.y = pt.y;
+    global.GAME_STATE.input.pointer.isDown = true;
+    if (global.HeliostatSystem) {
+      global.HeliostatSystem.handlePointerDown(pt.x, pt.y);
+    }
+  }
+
+  function handlePointerUp() {
+    global.GAME_STATE.input.pointer.isDown = false;
+    if (global.HeliostatSystem) {
+      global.HeliostatSystem.handlePointerUp();
+    }
+  }
+
+  function handleWheel(event) {
+    const pt = toLogicalCoords(event);
+    if (global.HeliostatSystem && global.HeliostatSystem.handleWheel(event.deltaY, pt.x, pt.y)) {
+      event.preventDefault();
     }
   }
 
@@ -164,6 +227,10 @@
 
     if (global.Environment) {
       global.Environment.init();
+    }
+
+    if (global.HeliostatSystem) {
+      global.HeliostatSystem.init();
     }
 
     if (global.Player) {
@@ -199,8 +266,17 @@
     global.addEventListener("resize", handleResize);
     global.addEventListener("keydown", handleKeyDown);
     global.addEventListener("keyup", handleKeyUp);
+    global.addEventListener("pointerup", handlePointerUp);
     global.addEventListener("blur", handleBlur);
     document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    const canvas = global.GameRenderer.canvas;
+    if (canvas) {
+      canvas.addEventListener("pointermove", handlePointerMove);
+      canvas.addEventListener("pointerdown", handlePointerDown);
+      canvas.addEventListener("wheel", handleWheel, { passive: false });
+      canvas.addEventListener("pointerleave", handlePointerUp);
+    }
 
     syncStatusIndicator();
     gameLoop.start();

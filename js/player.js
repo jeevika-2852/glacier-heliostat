@@ -21,6 +21,7 @@
     animTime: 0,
     interactTimer: 0,
     nearestInteractableId: null,
+    nearestMirrorId: null,
     interactions: 0,
     safeX: 140,
     safeY: 472,
@@ -53,6 +54,7 @@
       this.animTime = 0;
       this.interactTimer = 0;
       this.nearestInteractableId = null;
+      this.nearestMirrorId = null;
       this.interactions = 0;
       this.safeX = cfg.spawnX;
       this.safeY = cfg.spawnY;
@@ -85,10 +87,25 @@
     },
 
     triggerInteract() {
+      // If currently calibrating a mirror, E locks it and returns to walking
+      if (global.HeliostatSystem && global.HeliostatSystem.isCalibrating()) {
+        this.interactTimer = 0.25;
+        global.HeliostatSystem.toggleCalibration();
+        this.syncToState();
+        return true;
+      }
+
       this.interactTimer = 0.36;
       const cx = this.x + this.w / 2;
       const cy = this.y + this.h * 0.44;
       this.pulseRings.push({ x: cx, y: cy, r: 8, maxR: 56, alpha: 0.9 });
+
+      // Prefer whichever interactive target is closest (mirror mount vs expedition object)
+      if (this.nearestMirrorId && global.HeliostatSystem) {
+        global.HeliostatSystem.toggleCalibration(this.nearestMirrorId);
+        this.syncToState();
+        return true;
+      }
 
       if (!global.Environment || !this.nearestInteractableId) {
         return false;
@@ -156,7 +173,24 @@
         this.animTime += dt;
         this.animState = "idle";
         this.nearestInteractableId = null;
+        this.nearestMirrorId = null;
         this.updateEffects(dt);
+        this.syncToState();
+        return;
+      }
+
+      // While calibrating a mirror with E, hold explorer steady in focused interact pose
+      if (global.HeliostatSystem && global.HeliostatSystem.isCalibrating()) {
+        const activeMirror = global.HeliostatSystem.getMirrorById(
+          global.HeliostatSystem.activeMirrorId
+        );
+        if (activeMirror) {
+          this.facing = activeMirror.x >= this.x + this.w / 2 ? 1 : -1;
+        }
+        this.vx = 0;
+        this.animState = "interact";
+        this.animTime += dt;
+        this.updateEffects(dt, elapsedTime);
         this.syncToState();
         return;
       }
@@ -318,14 +352,38 @@
         this.stepTimer = 0;
       }
 
-      // Nearest interactable object detection
+      // Nearest interactable / heliostat mirror detection (only show ONE closest [E] prompt)
+      const cx = this.x + this.w / 2;
+      const cy = this.y + this.h / 2;
+      let nearObj = null;
+      let nearObjDist = Infinity;
+      let nearMirror = null;
+      let nearMirrorDist = Infinity;
+
       if (global.Environment && typeof global.Environment.findNearestInteractable === "function") {
-        const nearest = global.Environment.findNearestInteractable(
-          this.x + this.w / 2,
-          this.y + this.h / 2,
-          cfg.interactRadius
-        );
-        this.nearestInteractableId = nearest ? nearest.id : null;
+        nearObj = global.Environment.findNearestInteractable(cx, cy, cfg.interactRadius);
+        if (nearObj) {
+          nearObjDist = Math.hypot(nearObj.x - cx, nearObj.y - 22 - cy);
+        }
+      }
+
+      if (global.HeliostatSystem && typeof global.HeliostatSystem.findNearestMirror === "function") {
+        const mRadius = global.GAME_CONFIG.heliostats.interactRadius;
+        nearMirror = global.HeliostatSystem.findNearestMirror(cx, cy, mRadius);
+        if (nearMirror) {
+          nearMirrorDist = Math.hypot(nearMirror.x - cx, nearMirror.pivotY - cy);
+        }
+      }
+
+      if (nearMirror && nearMirrorDist <= nearObjDist) {
+        this.nearestMirrorId = nearMirror.id;
+        this.nearestInteractableId = null;
+      } else if (nearObj) {
+        this.nearestInteractableId = nearObj.id;
+        this.nearestMirrorId = null;
+      } else {
+        this.nearestMirrorId = null;
+        this.nearestInteractableId = null;
       }
 
       // Choose animation state cleanly

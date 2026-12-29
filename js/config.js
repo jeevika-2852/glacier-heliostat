@@ -1,12 +1,12 @@
-/* Glacier Heliostat - Global Configuration (Phase 5) */
+/* Glacier Heliostat - Global Configuration (Phase 6) */
 
 (function (global) {
   "use strict";
 
   global.GAME_CONFIG = Object.freeze({
     title: "Glacier Heliostat",
-    phase: 5,
-    phaseName: "Platform & Collision System",
+    phase: 6,
+    phaseName: "Heliostat Mirror Installation",
 
     // Logical canvas coordinate space (scales cleanly to any screen size)
     canvas: Object.freeze({
@@ -43,6 +43,22 @@
       jumpBufferTime: 0.11,
       interactRadius: 68,
       respawnY: 775,
+    }),
+
+    // Heliostat mirror gimbal configuration (horizontal azimuth + vertical elevation)
+    heliostats: Object.freeze({
+      interactRadius: 76,
+      hitRadius: 42,
+      mountHeight: 46,
+      mirrorLength: 54,
+      mirrorThickness: 8,
+      minAzimuth: -75,
+      maxAzimuth: 75,
+      minElevation: -15,
+      maxElevation: 85,
+      rotateSpeed: 76, // degrees per second via keyboard
+      wheelStep: 3, // degrees per mouse wheel notch
+      smoothing: 14, // interpolation factor for crisp gimbal motion
     }),
 
     // Surface traction profiles (Phase 5 icy platform feel)
